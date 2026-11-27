@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { setAccessToken } from '../api/client';
 import { useHospital } from '../state/context';
 
 export function OAuthCallbackPage() {
@@ -7,6 +8,13 @@ export function OAuthCallbackPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
+    const hash = new URLSearchParams(window.location.hash.slice(1));
+    const token = hash.get('access_token');
+    if (token) {
+      setAccessToken(token);
+      window.location.replace(`${window.location.pathname}${window.location.search}`);
+      return;
+    }
     if (!authReady) return;
     navigate(user ? '/lich-hen' : '/dang-nhap', { replace: true });
   }, [authReady, navigate, user]);

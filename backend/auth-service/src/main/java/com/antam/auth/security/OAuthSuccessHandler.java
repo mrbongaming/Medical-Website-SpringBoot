@@ -22,14 +22,17 @@ public class OAuthSuccessHandler implements AuthenticationSuccessHandler {
     private final TokenService tokens;
     private final String frontendUrl;
     private final boolean secureCookie;
+    private final String cookieSameSite;
 
     public OAuthSuccessHandler(UserService users, TokenService tokens,
             @Value("${app.frontend-url}") String frontendUrl,
-            @Value("${app.jwt.cookie-secure}") boolean secureCookie) {
+            @Value("${app.jwt.cookie-secure}") boolean secureCookie,
+            @Value("${app.jwt.cookie-same-site}") String cookieSameSite) {
         this.users = users;
         this.tokens = tokens;
         this.frontendUrl = frontendUrl;
         this.secureCookie = secureCookie;
+        this.cookieSameSite = cookieSameSite;
     }
 
     @Override
@@ -44,8 +47,11 @@ public class OAuthSuccessHandler implements AuthenticationSuccessHandler {
         var avatar = principal.<String>getAttribute("picture");
         var user = users.upsertSocial(provider, providerId, email, name, avatar);
         var issued = tokens.issue(user);
-        response.addHeader(HttpHeaders.SET_COOKIE, authCookie(issued, secureCookie).toString());
-        response.sendRedirect(frontendUrl + "/oauth/callback?provider="
+        response.addHeader(HttpHeaders.SET_COOKIE,
+                authCookie(issued, secureCookie, cookieSameSite).toString());
+        response.sendRedirect(frontendUrl + "/oauth/callback#access_token="
+                + URLEncoder.encode(issued.value(), StandardCharsets.UTF_8)
+                + "&provider="
                 + URLEncoder.encode(provider.toLowerCase(), StandardCharsets.UTF_8));
     }
 
@@ -53,9 +59,10 @@ public class OAuthSuccessHandler implements AuthenticationSuccessHandler {
         return first == null || first.isBlank() ? fallback : first;
     }
 
-    public static ResponseCookie authCookie(TokenService.IssuedToken token, boolean secure) {
+    public static ResponseCookie authCookie(TokenService.IssuedToken token, boolean secure,
+            String sameSite) {
         return ResponseCookie.from("ANTAM_TOKEN", token.value())
-                .httpOnly(true).secure(secure).sameSite("Lax").path("/")
+                .httpOnly(true).secure(secure).sameSite(sameSite).path("/")
                 .maxAge(token.maxAge()).build();
     }
 }

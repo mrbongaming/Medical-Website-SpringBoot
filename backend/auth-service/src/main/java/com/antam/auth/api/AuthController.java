@@ -24,13 +24,16 @@ public class AuthController {
     private final TokenService tokens;
     private final NotificationClient notifications;
     private final boolean secureCookie;
+    private final String cookieSameSite;
 
     public AuthController(UserService users, TokenService tokens, NotificationClient notifications,
-            @Value("${app.jwt.cookie-secure}") boolean secureCookie) {
+            @Value("${app.jwt.cookie-secure}") boolean secureCookie,
+            @Value("${app.jwt.cookie-same-site}") String cookieSameSite) {
         this.users = users;
         this.tokens = tokens;
         this.notifications = notifications;
         this.secureCookie = secureCookie;
+        this.cookieSameSite = cookieSameSite;
     }
 
     @PostMapping("/register")
@@ -54,14 +57,16 @@ public class AuthController {
     @PostMapping("/logout")
     public ResponseEntity<Void> logout() {
         var cookie = ResponseCookie.from("ANTAM_TOKEN", "")
-                .httpOnly(true).secure(secureCookie).sameSite("Lax").path("/").maxAge(0).build();
+                .httpOnly(true).secure(secureCookie).sameSite(cookieSameSite)
+                .path("/").maxAge(0).build();
         return ResponseEntity.noContent().header(HttpHeaders.SET_COOKIE, cookie.toString()).build();
     }
 
     private ResponseEntity<AuthResponse> response(com.antam.auth.user.AuthUser user) {
         var token = tokens.issue(user);
         return ResponseEntity.ok()
-                .header(HttpHeaders.SET_COOKIE, OAuthSuccessHandler.authCookie(token, secureCookie).toString())
+                .header(HttpHeaders.SET_COOKIE,
+                        OAuthSuccessHandler.authCookie(token, secureCookie, cookieSameSite).toString())
                 .body(AuthResponse.of(token, user));
     }
 }
