@@ -42,11 +42,13 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<MessageResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody RegisterRequest request) {
         var issued = users.register(request.email(), request.password(), request.fullName());
-        notifications.sendEmailVerification(issued.user(), actionUrl("/xac-minh-email", issued.token()));
-        return ResponseEntity.ok(new MessageResponse(
-                "Đăng ký thành công. Vui lòng kiểm tra email để xác minh tài khoản trước khi đăng nhập."));
+        notifications.sendEmailVerification(issued.user(),
+                actionUrl("/xac-minh-email", issued.verificationToken()));
+        return ResponseEntity.ok(new RegistrationResponse(
+                "Đăng ký thành công. Vui lòng kiểm tra email để xác minh tài khoản trước khi đăng nhập.",
+                issued.registrationToken()));
     }
 
     @PostMapping("/email/verify")
@@ -57,12 +59,11 @@ public class AuthController {
     }
 
     @PostMapping("/email/resend")
-    public MessageResponse resendVerification(@Valid @RequestBody EmailRequest request) {
-        users.requestEmailVerification(request.email()).ifPresent(issued ->
-                notifications.sendEmailVerification(issued.user(),
-                        actionUrl("/xac-minh-email", issued.token())));
-        return new MessageResponse(
-                "Nếu tài khoản tồn tại và chưa xác minh, hệ thống đã gửi một email xác minh mới.");
+    public MessageResponse resendVerification(@Valid @RequestBody TokenRequest request) {
+        var issued = users.resendEmailVerification(request.token());
+        notifications.sendEmailVerification(issued.user(),
+                actionUrl("/xac-minh-email", issued.token()));
+        return new MessageResponse("Đã gửi lại email xác minh trong phiên đăng ký hiện tại.");
     }
 
     @PostMapping("/password/forgot")

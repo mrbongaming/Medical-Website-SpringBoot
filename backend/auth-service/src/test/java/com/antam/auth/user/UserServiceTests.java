@@ -27,18 +27,31 @@ class UserServiceTests {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("chưa được xác minh");
 
-        users.verifyEmail(issued.token());
+        users.verifyEmail(issued.verificationToken());
 
         assertThat(users.authenticate("verify@example.com", "OldPassword123").isEmailVerified())
                 .isTrue();
-        assertThatThrownBy(() -> users.verifyEmail(issued.token()))
+        assertThatThrownBy(() -> users.verifyEmail(issued.verificationToken()))
                 .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    void verificationCanOnlyBeResentWithActiveRegistrationSession() {
+        var registration = users.register(
+                "session@example.com", "OldPassword123", "Người trong phiên đăng ký");
+
+        var resent = users.resendEmailVerification(registration.registrationToken());
+        users.verifyEmail(resent.token());
+
+        assertThatThrownBy(() -> users.resendEmailVerification(registration.registrationToken()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("Phiên đăng ký");
     }
 
     @Test
     void passwordResetTokenIsSingleUse() {
         var registration = users.register("reset@example.com", "OldPassword123", "Người đặt lại");
-        users.verifyEmail(registration.token());
+        users.verifyEmail(registration.verificationToken());
         var reset = users.requestPasswordReset("reset@example.com").orElseThrow();
 
         users.resetPassword(reset.token(), "NewPassword456");

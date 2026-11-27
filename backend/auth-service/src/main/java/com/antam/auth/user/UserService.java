@@ -23,28 +23,33 @@ public class UserService {
     private final AuthUserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final Duration emailVerificationExpiration;
+    private final Duration registrationSessionExpiration;
     private final Duration passwordResetExpiration;
 
     public UserService(AuthUserRepository users, PasswordEncoder passwordEncoder,
             @Value("${app.auth.email-verification-expiration}") Duration emailVerificationExpiration,
+            @Value("${app.auth.registration-session-expiration}") Duration registrationSessionExpiration,
             @Value("${app.auth.password-reset-expiration}") Duration passwordResetExpiration) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.emailVerificationExpiration = emailVerificationExpiration;
+        this.registrationSessionExpiration = registrationSessionExpiration;
         this.passwordResetExpiration = passwordResetExpiration;
     }
 
     @Transactional
-    public IssuedActionToken register(String email, String password, String fullName) {
+    public RegistrationTokens register(String email, String password, String fullName) {
         var normalized = email.trim().toLowerCase(Locale.ROOT);
         if (users.findByEmailIgnoreCase(normalized).isPresent()) {
             throw new IllegalArgumentException("Email đã được sử dụng.");
         }
         var user = new AuthUser(UUID.randomUUID().toString(), normalized,
                 passwordEncoder.encode(password), fullName.trim(), "LOCAL", null, null);
-        var token = newToken();
-        user.prepareEmailVerification(hash(token), Instant.now().plus(emailVerificationExpiration));
-        return new IssuedActionToken(users.save(user), token);
+        var verificationToken = newToken();
+        var registrationToken = newToken();
+        user.prepareEmailVerification(hash(verificationToken), Instant.now().plus(emailVerificationExpiration));
+        user.prepareRegistrationSession(hash(registrationToken), Instant.now().plus(registrationSessionExpiration));
+        return new RegistrationTokens(users.save(user), verificationToken, registrationToken);
     }
 
     @Transactional(readOnly = true)
@@ -57,20 +62,22 @@ public class UserService {
         }
         if (!user.isEmailVerified()) {
             throw new IllegalArgumentException(
-                    "Email chưa được xác minh. Vui lòng kiểm tra hộp thư hoặc gửi lại email xác minh.");
+                    "Email chưa được xác minh. Vui lòng dùng liên kết đã nhận trong phiên đăng ký.");
         }
         return user;
     }
 
     @Transactional
-    public Optional<IssuedActionToken> requestEmailVerification(String email) {
-        var user = users.findByEmailIgnoreCase(email.trim());
-        if (user.isEmpty() || user.get().isEmailVerified() || !user.get().isActive()) {
-            return Optional.empty();
+    public IssuedActionToken resendEmailVerification(String registrationToken) {
+        var user = users.findByRegistrationSessionTokenHash(hash(registrationToken))
+                .orElseThrow(this::invalidRegistrationSession);
+        if (user.isEmailVerified() || !user.isActive()
+                || expired(user.getRegistrationSessionExpiresAt())) {
+            throw invalidRegistrationSession();
         }
         var token = newToken();
-        user.get().prepareEmailVerification(hash(token), Instant.now().plus(emailVerificationExpiration));
-        return Optional.of(new IssuedActionToken(users.save(user.get()), token));
+        user.prepareEmailVerification(hash(token), Instant.now().plus(emailVerificationExpiration));
+        return new IssuedActionToken(users.save(user), token);
     }
 
     @Transactional
@@ -129,6 +136,11 @@ public class UserService {
         return expiresAt == null || !expiresAt.isAfter(Instant.now());
     }
 
+    private IllegalArgumentException invalidRegistrationSession() {
+        return new IllegalArgumentException(
+                "Phiên đăng ký không hợp lệ hoặc đã hết hạn. Email xác minh chỉ được gửi trong phiên đăng ký.");
+    }
+
     private String newToken() {
         var bytes = new byte[32];
         SECURE_RANDOM.nextBytes(bytes);
@@ -148,4 +160,6 @@ public class UserService {
     }
 
     public record IssuedActionToken(AuthUser user, String token) {}
+    public record RegistrationTokens(AuthUser user, String verificationToken,
+            String registrationToken) {}
 }

@@ -28,6 +28,7 @@ app:
   frontend-url: ${FRONTEND_URL:https://medical-website-spring-boot.vercel.app}
   auth:
     email-verification-expiration: ${EMAIL_VERIFICATION_EXPIRATION:PT24H}
+    registration-session-expiration: ${REGISTRATION_SESSION_EXPIRATION:PT30M}
     password-reset-expiration: ${PASSWORD_RESET_EXPIRATION:PT30M}
   jwt:
     secret: ${JWT_SECRET:change-this-local-secret-at-least-32-bytes}

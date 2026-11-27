@@ -286,6 +286,7 @@ MAIL_USERNAME=your-account@gmail.com
 MAIL_PASSWORD=your-16-character-app-password
 MAIL_FROM=your-account@gmail.com
 EMAIL_VERIFICATION_EXPIRATION=PT24H
+REGISTRATION_SESSION_EXPIRATION=PT30M
 PASSWORD_RESET_EXPIRATION=PT30M
 ```
 
@@ -294,6 +295,12 @@ hoặc `FAILED`. Đăng ký bằng email/mật khẩu không tạo phiên đăng
 mở liên kết xác minh được gửi tới email trước. Link xác minh mặc định có hiệu lực 24 giờ;
 link quên mật khẩu có hiệu lực 30 phút. Hai loại link đều chỉ dùng được một lần và database
 chỉ lưu mã băm SHA-256 của token, không lưu token thô.
+
+Email xác minh chỉ được tạo trong phiên đăng ký. Phản hồi đăng ký trả về một
+`registrationToken` có hiệu lực mặc định 30 phút; frontend chỉ giữ token này trong bộ nhớ
+của màn hình đăng ký. Endpoint gửi lại xác minh yêu cầu token phiên đó, không nhận địa chỉ
+email. Khi người dùng xác minh thành công, hết hạn phiên, rời hoặc tải lại trang, frontend
+không còn quyền gửi lại email xác minh.
 
 Các link trong email được tạo từ `FRONTEND_URL`. Khi frontend chạy trên Vercel, biến này phải
 là origin Vercel thật (ví dụ `https://medical-website-spring-boot.vercel.app`), không phải URL
@@ -349,7 +356,7 @@ reactor (`packaging=pom`), không có class `main`. Frontend chỉ gọi gateway
 - `POST /api/auth/logout`
 - `GET /api/auth/me`
 - `POST /api/auth/email/verify` - xác minh email bằng token
-- `POST /api/auth/email/resend` - gửi lại email xác minh (phản hồi chung, không tiết lộ tài khoản)
+- `POST /api/auth/email/resend` - chỉ gửi lại bằng token của phiên đăng ký đang còn hiệu lực
 - `POST /api/auth/password/forgot` - gửi link đặt lại mật khẩu (phản hồi chung)
 - `POST /api/auth/password/reset` - đặt mật khẩu mới bằng token một lần
 - `GET /oauth2/authorization/google`

@@ -23,7 +23,6 @@ import { OAuthCallbackPage } from './pages/OAuthCallbackPage';
 import { EmailVerificationPage } from './pages/EmailVerificationPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
-import { ResendVerificationPage } from './pages/ResendVerificationPage';
 import { BookingPage } from './pages/BookingPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { AppointmentsPage } from './pages/AppointmentsPage';
@@ -64,7 +63,6 @@ const router = createBrowserRouter(
         <Route path="dang-nhap" element={<AuthPage />} />
         <Route path="oauth/callback" element={<OAuthCallbackPage />} />
         <Route path="xac-minh-email" element={<EmailVerificationPage />} />
-        <Route path="gui-lai-xac-minh" element={<ResendVerificationPage />} />
         <Route path="quen-mat-khau" element={<ForgotPasswordPage />} />
         <Route path="dat-lai-mat-khau" element={<ResetPasswordPage />} />
         <Route path="thanh-toan/vnpay/ket-qua" element={<PaymentResultPage />} />

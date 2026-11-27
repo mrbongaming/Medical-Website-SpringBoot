@@ -1822,12 +1822,15 @@ CREATE TABLE IF NOT EXISTS auth_users (
     email_verified_at TIMESTAMP(6) NULL DEFAULT NULL,
     email_verification_token_hash VARCHAR(64) NULL,
     email_verification_expires_at TIMESTAMP(6) NULL DEFAULT NULL,
+    registration_session_token_hash VARCHAR(64) NULL,
+    registration_session_expires_at TIMESTAMP(6) NULL DEFAULT NULL,
     password_reset_token_hash VARCHAR(64) NULL,
     password_reset_expires_at TIMESTAMP(6) NULL DEFAULT NULL,
     created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     UNIQUE KEY uk_auth_provider (provider, provider_id),
     UNIQUE KEY uk_auth_email_verification_token (email_verification_token_hash),
+    UNIQUE KEY uk_auth_registration_session_token (registration_session_token_hash),
     UNIQUE KEY uk_auth_password_reset_token (password_reset_token_hash)
 );
 
@@ -1860,13 +1863,28 @@ BEGIN
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
                    WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
+                     AND COLUMN_NAME = 'registration_session_token_hash') THEN
+        ALTER TABLE auth_users ADD COLUMN registration_session_token_hash VARCHAR(64) NULL AFTER email_verification_expires_at;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                   WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
+                     AND COLUMN_NAME = 'registration_session_expires_at') THEN
+        ALTER TABLE auth_users ADD COLUMN registration_session_expires_at TIMESTAMP(6) NULL DEFAULT NULL AFTER registration_session_token_hash;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                   WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
                      AND COLUMN_NAME = 'password_reset_token_hash') THEN
-        ALTER TABLE auth_users ADD COLUMN password_reset_token_hash VARCHAR(64) NULL AFTER email_verification_expires_at;
+        ALTER TABLE auth_users ADD COLUMN password_reset_token_hash VARCHAR(64) NULL AFTER registration_session_expires_at;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
                    WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
                      AND COLUMN_NAME = 'password_reset_expires_at') THEN
         ALTER TABLE auth_users ADD COLUMN password_reset_expires_at TIMESTAMP(6) NULL DEFAULT NULL AFTER password_reset_token_hash;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
+                   WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
+                     AND INDEX_NAME = 'uk_auth_registration_session_token') THEN
+        ALTER TABLE auth_users ADD UNIQUE KEY uk_auth_registration_session_token (registration_session_token_hash);
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
                    WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
@@ -1915,7 +1933,9 @@ UPDATE auth_users
 SET email_verified = TRUE,
     email_verified_at = COALESCE(email_verified_at, CURRENT_TIMESTAMP(6)),
     email_verification_token_hash = NULL,
-    email_verification_expires_at = NULL
+    email_verification_expires_at = NULL,
+    registration_session_token_hash = NULL,
+    registration_session_expires_at = NULL
 WHERE provider = 'LOCAL'
   AND email = CONCAT(id, '@demo.antam.local');
 

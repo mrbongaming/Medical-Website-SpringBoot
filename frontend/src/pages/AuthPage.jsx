@@ -15,6 +15,7 @@ export function AuthPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [verificationEmail, setVerificationEmail] = useState('');
+  const [registrationToken, setRegistrationToken] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -41,6 +42,7 @@ export function AuthPage() {
         });
         form.reset();
         setVerificationEmail(fields.email);
+        setRegistrationToken(response.registrationToken);
         setSuccess(response.message);
       } else {
         const account = await login({ email: fields.email, password: fields.password });
@@ -64,7 +66,7 @@ export function AuthPage() {
     setError('');
     setSuccess('');
     try {
-      const response = await authApi.resendVerification(verificationEmail);
+      const response = await authApi.resendVerification(registrationToken);
       setSuccess(response.message);
     } catch (caught) {
       setError(caught.message);
@@ -75,6 +77,7 @@ export function AuthPage() {
 
   function continueToLogin() {
     setVerificationEmail('');
+    setRegistrationToken('');
     selectMode('login');
   }
 
@@ -181,6 +184,7 @@ export function AuthPage() {
               className="w-full text-sm font-semibold text-sky-700"
               onClick={() => {
                 setVerificationEmail('');
+                setRegistrationToken('');
                 setSuccess('');
                 setError('');
               }}
@@ -222,14 +226,6 @@ export function AuthPage() {
               <div className="text-right text-sm font-semibold text-sky-700">
                 <Link to="/quen-mat-khau">Quên mật khẩu?</Link>
               </div>
-            )}
-            {mode === 'register' && (
-              <p className="text-sm text-slate-600">
-                Đã đăng ký nhưng chưa nhận được email?{' '}
-                <Link className="font-semibold text-sky-700" to="/gui-lai-xac-minh">
-                  Gửi lại email xác minh
-                </Link>
-              </p>
             )}
             {success && (
               <p

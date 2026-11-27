@@ -23,6 +23,9 @@ public class AuthUser {
     @Column(name = "email_verification_token_hash", length = 64)
     private String emailVerificationTokenHash;
     @Column(name = "email_verification_expires_at") private Instant emailVerificationExpiresAt;
+    @Column(name = "registration_session_token_hash", length = 64)
+    private String registrationSessionTokenHash;
+    @Column(name = "registration_session_expires_at") private Instant registrationSessionExpiresAt;
     @Column(name = "password_reset_token_hash", length = 64) private String passwordResetTokenHash;
     @Column(name = "password_reset_expires_at") private Instant passwordResetExpiresAt;
     @Column(name = "created_at", nullable = false) private Instant createdAt;
@@ -56,6 +59,8 @@ public class AuthUser {
         this.emailVerifiedAt = emailVerifiedAt == null ? Instant.now() : emailVerifiedAt;
         this.emailVerificationTokenHash = null;
         this.emailVerificationExpiresAt = null;
+        this.registrationSessionTokenHash = null;
+        this.registrationSessionExpiresAt = null;
         this.updatedAt = Instant.now();
     }
 
@@ -65,11 +70,19 @@ public class AuthUser {
         this.updatedAt = Instant.now();
     }
 
+    public void prepareRegistrationSession(String tokenHash, Instant expiresAt) {
+        this.registrationSessionTokenHash = tokenHash;
+        this.registrationSessionExpiresAt = expiresAt;
+        this.updatedAt = Instant.now();
+    }
+
     public void verifyEmail() {
         this.emailVerified = true;
         this.emailVerifiedAt = Instant.now();
         this.emailVerificationTokenHash = null;
         this.emailVerificationExpiresAt = null;
+        this.registrationSessionTokenHash = null;
+        this.registrationSessionExpiresAt = null;
         this.updatedAt = Instant.now();
     }
 
@@ -96,5 +109,6 @@ public class AuthUser {
     public boolean isActive() { return active; }
     public boolean isEmailVerified() { return emailVerified; }
     public Instant getEmailVerificationExpiresAt() { return emailVerificationExpiresAt; }
+    public Instant getRegistrationSessionExpiresAt() { return registrationSessionExpiresAt; }
     public Instant getPasswordResetExpiresAt() { return passwordResetExpiresAt; }
 }
