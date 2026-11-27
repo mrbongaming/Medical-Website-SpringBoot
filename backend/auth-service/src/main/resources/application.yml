@@ -18,10 +18,6 @@ spring:
             client-id: ${GOOGLE_CLIENT_ID:replace-me}
             client-secret: ${GOOGLE_CLIENT_SECRET:replace-me}
             scope: openid,profile,email
-          facebook:
-            client-id: ${FACEBOOK_CLIENT_ID:replace-me}
-            client-secret: ${FACEBOOK_CLIENT_SECRET:replace-me}
-            scope: public_profile,email
 
 server:
   port: ${AUTH_SERVICE_PORT:8081}

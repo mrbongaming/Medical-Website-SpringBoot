@@ -23,8 +23,11 @@ class DatabaseArtifactsTests {
                 "insert into doctor_availability_rules",
                 "create table payment_attempts",
                 "CREATE TABLE IF NOT EXISTS auth_users",
+                "ALTER TABLE user_accounts DROP COLUMN password_hash",
+                "WHEN 'superAdmin' THEN 'SUPER_ADMIN'",
                 "CREATE TABLE IF NOT EXISTS email_deliveries");
         assertThat(bootstrap).doesNotContain(
+                "phone, password_hash, branch_id",
                 "doctor_schedules",
                 "schedule_slots");
     }

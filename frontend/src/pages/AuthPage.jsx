@@ -129,12 +129,9 @@ export function AuthPage() {
             {submitting ? 'Đang xử lý…' : mode === 'register' ? 'Tạo tài khoản' : 'Đăng nhập'}
           </Button>
         </form>
-        <div className="mt-5 grid gap-3 border-t border-slate-200 pt-5 sm:grid-cols-2">
+        <div className="mt-5 border-t border-slate-200 pt-5">
           <Button as="a" variant="secondary" href={authApi.oauthUrl('google')} onClick={() => setAccessToken(null)} className="w-full">
             Tiếp tục với Google
-          </Button>
-          <Button as="a" variant="secondary" href={authApi.oauthUrl('facebook')} onClick={() => setAccessToken(null)} className="w-full">
-            Tiếp tục với Facebook
           </Button>
         </div>
         <p className="mt-5 text-sm text-slate-500">

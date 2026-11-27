@@ -1,7 +1,8 @@
 -- An Tam MySQL/MariaDB installer for new and existing databases.
 -- Safe to rerun: complete schemas are preserved, and an import interrupted
 -- before branch_stocks or at the medical_records update can resume;
--- existing accounts and passwords are preserved. Back up an existing database first.
+-- existing accounts and authentication passwords in antam_auth are preserved.
+-- Back up an existing database first.
 
 SET NAMES utf8mb4;
 SET time_zone = '+07:00';
@@ -106,7 +107,6 @@ create table user_accounts (
     name varchar(200) not null,
     role varchar(32) not null check (role in ('patient', 'doctor', 'staff', 'branchAdmin', 'superAdmin')),
     phone varchar(20) unique,
-    password_hash varchar(100),
     branch_id varchar(64),
     doctor_id varchar(64) unique,
     address varchar(500),
@@ -622,43 +622,43 @@ INSERT INTO doctors (id, slug, name, branch_id, department_id, specialty_id, exp
 INSERT INTO doctors (id, slug, name, branch_id, department_id, specialty_id, experience, qualification, contact_phone, image, bio, price, active, details) VALUES ('dr10', 'bac-si-10', 'BS. Lê Bảo Châu', 'b4', 'dep10', 'sp4', 17, 'Thạc sĩ · Bác sĩ chuyên khoa II', '02812345673', '/images/doctor-female.jpg', 'Lê Bảo Châu có 17 năm kinh nghiệm trong lĩnh vực da liễu. Ưu tiên thăm khám kỹ lưỡng, giải thích rõ kết quả và theo dõi tiến triển của người bệnh.', 200000, 1, '{"currentPosition":"Bác sĩ điều trị","education":"Thạc sĩ · Bác sĩ chuyên khoa II","career":"17 năm thăm khám tại các cơ sở y tế (thông tin minh họa).","achievements":"Thông tin thành tựu đang được cập nhật.","id":"dr10","slug":"bac-si-10","name":"BS. Lê Bảo Châu","branchId":"b4","departmentId":"dep10","specialtyId":"sp4","experience":17,"qualification":"Thạc sĩ · Bác sĩ chuyên khoa II","expertise":"Thăm khám da liễu và chăm sóc da","contactPhone":"02812345673","image":"/images/doctor-female.jpg","bio":"Lê Bảo Châu có 17 năm kinh nghiệm trong lĩnh vực da liễu. Ưu tiên thăm khám kỹ lưỡng, giải thích rõ kết quả và theo dõi tiến triển của người bệnh.","price":200000,"active":true,"consultationLanguages":["Tiếng Việt","Tiếng Anh"],"patientGroups":["Người trưởng thành","Người cao tuổi"],"focusAreas":["Thăm khám da liễu và chăm sóc da"],"certifications":["Chứng chỉ hành nghề khám bệnh, chữa bệnh"],"memberships":["Hội chuyên ngành phù hợp với lĩnh vực công tác"]}');
 INSERT INTO doctors (id, slug, name, branch_id, department_id, specialty_id, experience, qualification, contact_phone, image, bio, price, active, details) VALUES ('dr11', 'bac-si-11', 'BS. Phạm Anh Tú', 'b4', 'dep11', 'sp5', 18, 'Bác sĩ chuyên khoa I', '02812345673', '/images/doctor-male.jpg', 'Phạm Anh Tú có 18 năm kinh nghiệm trong lĩnh vực tai mũi họng. Ưu tiên thăm khám kỹ lưỡng, giải thích rõ kết quả và theo dõi tiến triển của người bệnh.', 250000, 1, '{"currentPosition":"Bác sĩ điều trị","education":"Bác sĩ chuyên khoa I","career":"18 năm thăm khám tại các cơ sở y tế (thông tin minh họa).","achievements":"Thông tin thành tựu đang được cập nhật.","id":"dr11","slug":"bac-si-11","name":"BS. Phạm Anh Tú","branchId":"b4","departmentId":"dep11","specialtyId":"sp5","experience":18,"qualification":"Bác sĩ chuyên khoa I","expertise":"Khám tai, mũi, họng và tư vấn phòng bệnh","contactPhone":"02812345673","image":"/images/doctor-male.jpg","bio":"Phạm Anh Tú có 18 năm kinh nghiệm trong lĩnh vực tai mũi họng. Ưu tiên thăm khám kỹ lưỡng, giải thích rõ kết quả và theo dõi tiến triển của người bệnh.","price":250000,"active":true,"consultationLanguages":["Tiếng Việt"],"patientGroups":["Người trưởng thành","Người cao tuổi"],"focusAreas":["Khám tai","mũi","họng và tư vấn phòng bệnh"],"certifications":["Chứng chỉ hành nghề khám bệnh, chữa bệnh"],"memberships":["Hội chuyên ngành phù hợp với lĩnh vực công tác"]}');
 INSERT INTO doctors (id, slug, name, branch_id, department_id, specialty_id, experience, qualification, contact_phone, image, bio, price, active, details) VALUES ('dr12', 'bac-si-12', 'BS. Võ Thùy Linh', 'b4', 'dep12', 'sp6', 19, 'Bác sĩ chuyên khoa I', '02812345673', '/images/doctor-female.jpg', 'Võ Thùy Linh có 19 năm kinh nghiệm trong lĩnh vực cơ xương khớp. Ưu tiên thăm khám kỹ lưỡng, giải thích rõ kết quả và theo dõi tiến triển của người bệnh.', 300000, 1, '{"currentPosition":"Bác sĩ điều trị","education":"Bác sĩ chuyên khoa I","career":"19 năm thăm khám tại các cơ sở y tế (thông tin minh họa).","achievements":"Thông tin thành tựu đang được cập nhật.","id":"dr12","slug":"bac-si-12","name":"BS. Võ Thùy Linh","branchId":"b4","departmentId":"dep12","specialtyId":"sp6","experience":19,"qualification":"Bác sĩ chuyên khoa I","expertise":"Khám vận động và cơ xương khớp","contactPhone":"02812345673","image":"/images/doctor-female.jpg","bio":"Võ Thùy Linh có 19 năm kinh nghiệm trong lĩnh vực cơ xương khớp. Ưu tiên thăm khám kỹ lưỡng, giải thích rõ kết quả và theo dõi tiến triển của người bệnh.","price":300000,"active":true,"consultationLanguages":["Tiếng Việt"],"patientGroups":["Người trưởng thành","Người cao tuổi"],"focusAreas":["Khám vận động và cơ xương khớp"],"certifications":["Chứng chỉ hành nghề khám bệnh, chữa bệnh"],"memberships":["Hội chuyên ngành phù hợp với lĩnh vực công tác"]}');
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('root', 'Quản trị hệ thống', 'superAdmin', '0900000000', NULL, NULL, NULL, NULL, NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('admin1', 'Quản trị An Tâm · Trung tâm', 'branchAdmin', '0900000010', NULL, 'b1', NULL, NULL, NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('admin2', 'Quản trị An Tâm · Thủ Đức', 'branchAdmin', '0900000011', NULL, 'b2', NULL, NULL, NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('admin3', 'Quản trị An Tâm · Bình Thạnh', 'branchAdmin', '0900000012', NULL, 'b3', NULL, NULL, NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('admin4', 'Quản trị An Tâm · Tân Bình', 'branchAdmin', '0900000013', NULL, 'b4', NULL, NULL, NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr1', 'BS. Nguyễn Minh Anh', 'doctor', '0910000000', NULL, 'b1', 'dr1', 'TP.HCM', NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr2', 'BS. Trần Quốc Bảo', 'doctor', '0910000001', NULL, 'b1', 'dr2', 'TP.HCM', NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr3', 'BS. Lê Thu Hà', 'doctor', '0910000002', NULL, 'b1', 'dr3', 'TP.HCM', NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr4', 'BS. Phạm Hoàng Nam', 'doctor', '0910000003', NULL, 'b2', 'dr4', 'TP.HCM', NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr5', 'BS. Võ Ngọc Mai', 'doctor', '0910000004', NULL, 'b2', 'dr5', 'TP.HCM', NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr6', 'BS. Đặng Minh Khang', 'doctor', '0910000005', NULL, 'b2', 'dr6', 'TP.HCM', NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr7', 'BS. Bùi Thanh Tâm', 'doctor', '0910000006', NULL, 'b3', 'dr7', 'TP.HCM', NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr8', 'BS. Nguyễn Hải Yến', 'doctor', '0910000007', NULL, 'b3', 'dr8', 'TP.HCM', NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr9', 'BS. Trần Đức Huy', 'doctor', '0910000008', NULL, 'b3', 'dr9', 'TP.HCM', NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr10', 'BS. Lê Bảo Châu', 'doctor', '0910000009', NULL, 'b4', 'dr10', 'TP.HCM', NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr11', 'BS. Phạm Anh Tú', 'doctor', '0910000010', NULL, 'b4', 'dr11', 'TP.HCM', NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr12', 'BS. Võ Thùy Linh', 'doctor', '0910000011', NULL, 'b4', 'dr12', 'TP.HCM', NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p1', 'Nguyễn Hoàng An', 'patient', '0920000000', NULL, NULL, NULL, 'TP.HCM', '1995-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p2', 'Trần Thanh Lan', 'patient', '0920000001', NULL, NULL, NULL, 'TP.HCM', '1982-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p3', 'Lê Gia Hân', 'patient', '0920000002', NULL, NULL, NULL, 'TP.HCM', '2018-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p4', 'Phạm Đức Minh', 'patient', '0920000003', NULL, NULL, NULL, 'TP.HCM', '1976-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p5', 'Võ Ngọc Ánh', 'patient', '0920000004', NULL, NULL, NULL, 'TP.HCM', '1990-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p6', 'Đỗ Quang Huy', 'patient', '0920000005', NULL, NULL, NULL, 'TP.HCM', '1968-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p7', 'Bùi Kim Ngân', 'patient', '0920000006', NULL, NULL, NULL, 'TP.HCM', '1988-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p8', 'Ngô Tuấn Kiệt', 'patient', '0920000007', NULL, NULL, NULL, 'TP.HCM', '2015-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p9', 'Phan Hải Đăng', 'patient', '0920000008', NULL, NULL, NULL, 'TP.HCM', '1993-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p10', 'Đặng Thảo Vy', 'patient', '0920000009', NULL, NULL, NULL, 'TP.HCM', '1985-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p11', 'Trịnh Minh Châu', 'patient', '0920000010', NULL, NULL, NULL, 'TP.HCM', '2000-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p12', 'Lý Thanh Bình', 'patient', '0920000011', NULL, NULL, NULL, 'TP.HCM', '1972-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p13', 'Hoàng Bảo Ngọc', 'patient', '0920000012', NULL, NULL, NULL, 'TP.HCM', '1997-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p14', 'Hồ Anh Khoa', 'patient', '0920000013', NULL, NULL, NULL, 'TP.HCM', '2016-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p15', 'Vũ Thu Trang', 'patient', '0920000014', NULL, NULL, NULL, 'TP.HCM', '1980-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('p16', 'Mai Đức Phúc', 'patient', '0920000015', NULL, NULL, NULL, 'TP.HCM', '1965-05-20', 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('staff-b1', 'Nhân viên tiếp nhận An Tâm · Trung tâm', 'staff', '0930000001', NULL, 'b1', NULL, NULL, NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('staff-b2', 'Nhân viên tiếp nhận An Tâm · Thủ Đức', 'staff', '0930000002', NULL, 'b2', NULL, NULL, NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('staff-b3', 'Nhân viên tiếp nhận An Tâm · Bình Thạnh', 'staff', '0930000003', NULL, 'b3', NULL, NULL, NULL, 1);
-INSERT INTO user_accounts (id, name, role, phone, password_hash, branch_id, doctor_id, address, birth_date, active) VALUES ('staff-b4', 'Nhân viên tiếp nhận An Tâm · Tân Bình', 'staff', '0930000004', NULL, 'b4', NULL, NULL, NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('root', 'Quản trị hệ thống', 'superAdmin', '0900000000', NULL, NULL, NULL, NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('admin1', 'Quản trị An Tâm · Trung tâm', 'branchAdmin', '0900000010', 'b1', NULL, NULL, NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('admin2', 'Quản trị An Tâm · Thủ Đức', 'branchAdmin', '0900000011', 'b2', NULL, NULL, NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('admin3', 'Quản trị An Tâm · Bình Thạnh', 'branchAdmin', '0900000012', 'b3', NULL, NULL, NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('admin4', 'Quản trị An Tâm · Tân Bình', 'branchAdmin', '0900000013', 'b4', NULL, NULL, NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr1', 'BS. Nguyễn Minh Anh', 'doctor', '0910000000', 'b1', 'dr1', 'TP.HCM', NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr2', 'BS. Trần Quốc Bảo', 'doctor', '0910000001', 'b1', 'dr2', 'TP.HCM', NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr3', 'BS. Lê Thu Hà', 'doctor', '0910000002', 'b1', 'dr3', 'TP.HCM', NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr4', 'BS. Phạm Hoàng Nam', 'doctor', '0910000003', 'b2', 'dr4', 'TP.HCM', NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr5', 'BS. Võ Ngọc Mai', 'doctor', '0910000004', 'b2', 'dr5', 'TP.HCM', NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr6', 'BS. Đặng Minh Khang', 'doctor', '0910000005', 'b2', 'dr6', 'TP.HCM', NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr7', 'BS. Bùi Thanh Tâm', 'doctor', '0910000006', 'b3', 'dr7', 'TP.HCM', NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr8', 'BS. Nguyễn Hải Yến', 'doctor', '0910000007', 'b3', 'dr8', 'TP.HCM', NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr9', 'BS. Trần Đức Huy', 'doctor', '0910000008', 'b3', 'dr9', 'TP.HCM', NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr10', 'BS. Lê Bảo Châu', 'doctor', '0910000009', 'b4', 'dr10', 'TP.HCM', NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr11', 'BS. Phạm Anh Tú', 'doctor', '0910000010', 'b4', 'dr11', 'TP.HCM', NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('u-dr12', 'BS. Võ Thùy Linh', 'doctor', '0910000011', 'b4', 'dr12', 'TP.HCM', NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p1', 'Nguyễn Hoàng An', 'patient', '0920000000', NULL, NULL, 'TP.HCM', '1995-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p2', 'Trần Thanh Lan', 'patient', '0920000001', NULL, NULL, 'TP.HCM', '1982-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p3', 'Lê Gia Hân', 'patient', '0920000002', NULL, NULL, 'TP.HCM', '2018-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p4', 'Phạm Đức Minh', 'patient', '0920000003', NULL, NULL, 'TP.HCM', '1976-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p5', 'Võ Ngọc Ánh', 'patient', '0920000004', NULL, NULL, 'TP.HCM', '1990-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p6', 'Đỗ Quang Huy', 'patient', '0920000005', NULL, NULL, 'TP.HCM', '1968-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p7', 'Bùi Kim Ngân', 'patient', '0920000006', NULL, NULL, 'TP.HCM', '1988-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p8', 'Ngô Tuấn Kiệt', 'patient', '0920000007', NULL, NULL, 'TP.HCM', '2015-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p9', 'Phan Hải Đăng', 'patient', '0920000008', NULL, NULL, 'TP.HCM', '1993-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p10', 'Đặng Thảo Vy', 'patient', '0920000009', NULL, NULL, 'TP.HCM', '1985-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p11', 'Trịnh Minh Châu', 'patient', '0920000010', NULL, NULL, 'TP.HCM', '2000-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p12', 'Lý Thanh Bình', 'patient', '0920000011', NULL, NULL, 'TP.HCM', '1972-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p13', 'Hoàng Bảo Ngọc', 'patient', '0920000012', NULL, NULL, 'TP.HCM', '1997-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p14', 'Hồ Anh Khoa', 'patient', '0920000013', NULL, NULL, 'TP.HCM', '2016-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p15', 'Vũ Thu Trang', 'patient', '0920000014', NULL, NULL, 'TP.HCM', '1980-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('p16', 'Mai Đức Phúc', 'patient', '0920000015', NULL, NULL, 'TP.HCM', '1965-05-20', 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('staff-b1', 'Nhân viên tiếp nhận An Tâm · Trung tâm', 'staff', '0930000001', 'b1', NULL, NULL, NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('staff-b2', 'Nhân viên tiếp nhận An Tâm · Thủ Đức', 'staff', '0930000002', 'b2', NULL, NULL, NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('staff-b3', 'Nhân viên tiếp nhận An Tâm · Bình Thạnh', 'staff', '0930000003', 'b3', NULL, NULL, NULL, 1);
+INSERT INTO user_accounts (id, name, role, phone, branch_id, doctor_id, address, birth_date, active) VALUES ('staff-b4', 'Nhân viên tiếp nhận An Tâm · Tân Bình', 'staff', '0930000004', 'b4', NULL, NULL, NULL, 1);
 INSERT INTO medical_services (id, name, price, discountable, active) VALUES ('consultation', 'Khám chuyên khoa', 200000, 1, 1);
 INSERT INTO medical_services (id, name, price, discountable, active) VALUES ('blood-test', 'Xét nghiệm công thức máu', 120000, 1, 1);
 INSERT INTO medical_services (id, name, price, discountable, active) VALUES ('ecg', 'Điện tâm đồ', 150000, 1, 1);
@@ -1783,6 +1783,17 @@ where doctor.active = true;
 drop temporary table seed_shifts;
 drop temporary table seed_weekdays;
 
+    END IF;
+
+    -- Authentication credentials belong only to antam_auth.auth_users.
+    -- Remove the legacy duplicate column when upgrading an existing database.
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'antam_core'
+          AND table_name = 'user_accounts'
+          AND column_name = 'password_hash'
+    ) THEN
+        ALTER TABLE user_accounts DROP COLUMN password_hash;
     END IF;
 END $$
 DELIMITER ;

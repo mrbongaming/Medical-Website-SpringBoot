@@ -20,7 +20,6 @@ public class UserAccount {
     private String name;
     private String role;
     private String phone;
-    @Column(name = "password_hash") private String passwordHash;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "branch_id") private Branch branch;
     @OneToOne(fetch = FetchType.LAZY) @JoinColumn(name = "doctor_id") private Doctor doctor;
     private String address;
@@ -34,7 +33,6 @@ public class UserAccount {
     public String getName() { return name; }
     public String getRole() { return role; }
     public String getPhone() { return phone; }
-    public String getPasswordHash() { return passwordHash; }
     public Branch getBranch() { return branch; }
     public Doctor getDoctor() { return doctor; }
     public String getAddress() { return address; }

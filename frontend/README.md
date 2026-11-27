@@ -7,7 +7,7 @@ Frontend React/Vite gọi backend thông qua API Gateway tại `http://localhost
 Mọi câu lệnh dưới đây đều chạy bằng **Command Prompt (`cmd.exe`)**.
 
 ```bat
-cd /d C:\Users\Admin\Desktop\practic\springboot\frontend
+cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\frontend
 copy .env.example .env
 ```
 
@@ -18,7 +18,7 @@ VITE_API_BASE_URL=http://localhost:8080
 ```
 
 Biến này chỉ cho frontend biết địa chỉ API Gateway. Thông tin MySQL, Gmail,
-Google/Facebook Client ID và Client Secret nằm trong `backend\.env`, không đặt ở
+Google Client ID và Client Secret nằm trong `backend\.env`, không đặt ở
 frontend.
 
 Sau khi sửa `.env`, dừng Vite bằng `Ctrl + C` rồi chạy lại `npm run dev`.
@@ -30,7 +30,7 @@ Trước tiên bật MySQL trong XAMPP và chạy đủ bốn service backend th
 mới và chạy:
 
 ```bat
-cd /d C:\Users\Admin\Desktop\practic\springboot\frontend
+cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\frontend
 npm ci
 npm run dev
 ```
@@ -46,14 +46,14 @@ sau khi cập nhật mã. File `frontend/vercel.json` chuyển các đường d�
 ngày, nếu thư mục `node_modules` đã có, chỉ cần:
 
 ```bat
-cd /d C:\Users\Admin\Desktop\practic\springboot\frontend
+cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\frontend
 npm run dev
 ```
 
 ## Phần đã kết nối backend
 
 - Đăng ký và đăng nhập bằng email/mật khẩu.
-- Đăng nhập Google/Facebook khi đã điền OAuth Client ID/Client Secret hợp lệ trong
+- Đăng nhập Google khi đã điền OAuth Client ID/Client Secret hợp lệ trong
   `backend\.env`.
 - Khôi phục phiên đăng nhập bằng cookie `ANTAM_TOKEN`.
 - Đọc cơ sở, chuyên khoa, khoa/phòng, bác sĩ và gói khám từ MySQL qua `core-service`.
@@ -76,7 +76,7 @@ liệu mock khi backend/database không khả dụng.
 Chạy trong Command Prompt:
 
 ```bat
-cd /d C:\Users\Admin\Desktop\practic\springboot\frontend
+cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\frontend
 npm run lint
 npm run build
 npm run format:check

@@ -8,7 +8,7 @@ Spring Data JPA, Spring Email và MySQL/MariaDB của XAMPP.
 | Service | Cổng | Database | Trách nhiệm |
 | --- | ---: | --- | --- |
 | `api-gateway` | 8080 | Không | Điểm vào duy nhất, route API và xử lý CORS |
-| `auth-service` | 8081 | `antam_auth` | Đăng ký, đăng nhập, Google/Facebook OAuth2, phát JWT |
+| `auth-service` | 8081 | `antam_auth` | Đăng ký, đăng nhập, Google OAuth2, phát JWT |
 | `core-service` | 8082 | `antam_core` | Cơ sở, chuyên khoa, bác sĩ, gói khám và lịch khám |
 | `notification-service` | 8083 | `antam_notification` | Gửi email bằng Spring Email và lưu trạng thái gửi |
 
@@ -23,7 +23,7 @@ thực hiện bằng **Command Prompt (`cmd.exe`)**, không phải PowerShell. M
 Prompt rồi chuyển đến thư mục backend:
 
 ```bat
-cd /d C:\Users\Admin\Desktop\practic\springboot\backend
+cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\backend
 copy .env.example .env
 ```
 
@@ -38,6 +38,19 @@ CORE_DB_URL=jdbc:mysql://localhost:3306/antam_core?createDatabaseIfNotExist=true
 AUTH_DB_URL=jdbc:mysql://localhost:3306/antam_auth?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh
 NOTIFICATION_DB_URL=jdbc:mysql://localhost:3306/antam_notification?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh
 ```
+
+Mỗi dòng trong `.env` chỉ được viết tên biến **một lần**. Phần bên phải dấu `=`
+phải bắt đầu trực tiếp bằng `jdbc:`. Ví dụ:
+
+```dotenv
+# Đúng
+AUTH_DB_URL=jdbc:mysql://127.0.0.1:3306/antam_auth?createDatabaseIfNotExist=true
+
+# Sai: tên biến bị lặp nên URL không còn bắt đầu bằng jdbc:
+AUTH_DB_URL=AUTH_DB_URL=jdbc:mysql://127.0.0.1:3306/antam_auth
+```
+
+Lỗi cấu hình này làm Spring Boot báo `'url' must start with "jdbc"`.
 
 XAMPP hiển thị nút **MySQL** nhưng các bản hiện nay thường chạy MariaDB. Vì vậy ví
 dụ đặt `HIBERNATE_DIALECT=org.hibernate.dialect.MariaDBDialect`; điều này cũng xử lý
@@ -59,7 +72,7 @@ khởi động các service. Với XAMPP mặc định, chạy trong Command Pro
 `backend`:
 
 ```bat
-C:\xampp\mysql\bin\mysql.exe -u root < database\antam_mysql.sql
+D:\xampp\mysql\bin\mysql.exe -u root < database\antam_mysql.sql
 ```
 
 File tạo ba schema `antam_core`, `antam_auth`, `antam_notification`, dữ liệu demo,
@@ -92,16 +105,25 @@ File `.env` đã được `.gitignore`, không được commit credential thật
 ### Tài khoản mẫu và cập nhật database cũ
 
 File `database/antam_mysql.sql` tạo tài khoản đăng nhập cho mọi người dùng mẫu trong
-`antam_core.user_accounts`. Tên đăng nhập là email `<id>@demo.antam.local`, mật khẩu
-chung là `Demo@123456`. Ví dụ: `p1@demo.antam.local`, `u-dr1@demo.antam.local`,
-`staff-b1@demo.antam.local`, `admin1@demo.antam.local`, `root@demo.antam.local`.
-Thông tin đăng nhập và mã băm mật khẩu nằm ở `antam_auth.auth_users`;
-`antam_core.user_accounts` chỉ là hồ sơ nghiệp vụ có cùng `id`.
+`antam_core.user_accounts`. Tên đăng nhập là email `<id>@demo.antam.local`; tất cả
+tài khoản test dùng mật khẩu chung `Demo@123456`:
+
+| Quyền | Email test |
+| --- | --- |
+| Bệnh nhân (`PATIENT`) | `p1@demo.antam.local` |
+| Bác sĩ (`DOCTOR`) | `u-dr1@demo.antam.local` |
+| Nhân viên (`STAFF`) | `staff-b1@demo.antam.local` |
+| Quản trị chi nhánh (`BRANCH_ADMIN`) | `admin1@demo.antam.local` |
+| Quản trị hệ thống (`SUPER_ADMIN`) | `root@demo.antam.local` |
+
+Thông tin đăng nhập và mã băm BCrypt chỉ nằm ở `antam_auth.auth_users`;
+`antam_core.user_accounts` chỉ là hồ sơ nghiệp vụ có cùng `id` và không lưu mật khẩu.
 Chỉ dùng các thông tin này trong môi trường thử nghiệm; đổi mật khẩu trước khi dùng dữ liệu mẫu ở nơi khác.
 
 Với database đã import từ trước, chạy lại `database/antam_mysql.sql` trước khi khởi
-động phiên bản mới. File cho phép hồ sơ mới chưa có số điện thoại và bổ sung
-đăng nhập cho các tài khoản mẫu còn thiếu.
+động phiên bản mới. File xóa cột `antam_core.user_accounts.password_hash` cũ, cho
+phép hồ sơ mới chưa có số điện thoại và bổ sung đăng nhập cho các tài khoản mẫu
+còn thiếu. Mật khẩu thật trong `antam_auth.auth_users` được giữ nguyên.
 
 ## 2. `.env` backend không cấu hình frontend
 
@@ -132,17 +154,17 @@ Frontend đã đọc biến này từ `frontend/.env`; file `.env` của backend
 biến sang frontend. Tạo file bằng Command Prompt:
 
 ```bat
-cd /d C:\Users\Admin\Desktop\practic\springboot\frontend
+cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\frontend
 copy .env.example .env
 ```
 
-## 3. Đăng nhập Google và Facebook
+## 3. Đăng nhập Google
 
 ### Client ID và Client Secret là gì, cần nhập gì?
 
-`Client ID` và `Client Secret` không phải tên đăng nhập hoặc mật khẩu Gmail/Facebook,
-và cũng không phải giá trị tự nghĩ ra. Đây là hai mã do Google hoặc Facebook cấp sau
-khi bạn đăng ký ứng dụng OAuth:
+`Client ID` và `Client Secret` không phải địa chỉ Gmail hoặc mật khẩu Gmail, và cũng
+không phải giá trị tự nghĩ ra. Đây là hai mã do Google cấp sau khi bạn đăng ký ứng
+dụng OAuth trong Google Cloud Console:
 
 - `Client ID`: mã nhận diện ứng dụng.
 - `Client Secret`: khóa bí mật của ứng dụng; chỉ lưu trong `backend/.env`, không đưa
@@ -150,43 +172,36 @@ khi bạn đăng ký ứng dụng OAuth:
 
 #### Trường hợp 1: chỉ muốn chạy thử backend
 
-Nếu chưa tạo ứng dụng trên Google Cloud hoặc Meta for Developers, nhập tạm đúng như
-sau:
+Nếu chưa tạo ứng dụng trên Google Cloud, nhập tạm đúng như sau:
 
 ```dotenv
 GOOGLE_CLIENT_ID=replace-me
 GOOGLE_CLIENT_SECRET=replace-me
-FACEBOOK_CLIENT_ID=replace-me
-FACEBOOK_CLIENT_SECRET=replace-me
 ```
 
 Backend vẫn khởi động và đăng nhập bằng email/mật khẩu vẫn dùng được, nhưng nút đăng
-nhập Google/Facebook sẽ chưa hoạt động.
+nhập Google sẽ chưa hoạt động.
 
-#### Trường hợp 2: muốn đăng nhập Google/Facebook hoạt động
+#### Trường hợp 2: muốn đăng nhập Google hoạt động
 
-Bạn phải tạo OAuth Application trên Google Cloud và/hoặc Meta for Developers. Sau
-đó sao chép nguyên văn các mã họ cấp vào `.env`. Ví dụ hình dạng của giá trị:
+Bạn phải tạo OAuth Application trên Google Cloud. Sau đó sao chép nguyên văn các mã
+họ cấp vào `.env`. Ví dụ hình dạng của giá trị:
 
 ```dotenv
 GOOGLE_CLIENT_ID=123456789-abcxyz.apps.googleusercontent.com
 GOOGLE_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxxxxx
-FACEBOOK_CLIENT_ID=123456789012345
-FACEBOOK_CLIENT_SECRET=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
 ```
 
 Các chuỗi trên chỉ là ví dụ minh họa và không đăng nhập được. Không nhập địa chỉ
-Gmail, mật khẩu Gmail, tên Facebook hoặc mật khẩu Facebook vào bốn biến này.
+Gmail hoặc mật khẩu Gmail vào hai biến này.
 
-Callback URL cần khai báo ở trang quản trị của nhà cung cấp:
+Callback URL cần khai báo trong Google Cloud Console:
 
-- Google: `http://localhost:8080/login/oauth2/code/google`
-- Facebook: `http://localhost:8080/login/oauth2/code/facebook`
+- `http://localhost:8080/login/oauth2/code/google`
 
-Frontend bắt đầu đăng nhập bằng một trong hai URL:
+Frontend bắt đầu đăng nhập Google bằng URL:
 
 - `http://localhost:8080/oauth2/authorization/google`
-- `http://localhost:8080/oauth2/authorization/facebook`
 
 Đăng nhập thành công sẽ đặt cookie JWT `ANTAM_TOKEN` dạng `HttpOnly` và chuyển về
 `http://localhost:5173/oauth/callback`. Khi triển khai bằng HTTPS, đặt
@@ -217,7 +232,7 @@ mvnw.cmd test
 ```
 
 Mở bốn cửa sổ **Command Prompt**, chạy lệnh sau trong từng cửa sổ. Nếu cửa sổ mới
-chưa ở đúng thư mục thì chạy `cd /d C:\Users\Admin\Desktop\practic\springboot\backend`
+chưa ở đúng thư mục thì chạy `cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\backend`
 trước:
 
 ```bat
@@ -227,9 +242,28 @@ mvnw.cmd -pl core-service spring-boot:run
 mvnw.cmd -pl api-gateway spring-boot:run
 ```
 
+### Mở API Gateway bằng Cloudflare Quick Tunnel
+
+Khi frontend cần gọi backend qua Internet, giữ `api-gateway` chạy ở cổng `8080`,
+sau đó mở thêm một cửa sổ Command Prompt và chạy:
+
+```bat
+cloudflared tunnel --url http://localhost:8080
+```
+
+Giữ cửa sổ này mở trong suốt thời gian sử dụng. `cloudflared` sẽ in ra một URL tạm
+có dạng `https://...trycloudflare.com`. Sao chép URL đó vào `frontend/.env`:
+
+```dotenv
+VITE_API_BASE_URL=https://...trycloudflare.com
+```
+
+Sau khi sửa `frontend/.env`, khởi động lại Vite. Quick Tunnel tạo URL mới sau mỗi
+lần chạy lại `cloudflared`, vì vậy cũng phải cập nhật lại `VITE_API_BASE_URL`.
+
 Không chạy `mvnw.cmd spring-boot:run` trực tiếp trên POM gốc vì POM gốc chỉ là
 reactor (`packaging=pom`), không có class `main`. Frontend chỉ gọi gateway cổng 8080.
-d
+
 ## API chính
 
 ### Xác thực
@@ -239,7 +273,6 @@ d
 - `POST /api/auth/logout`
 - `GET /api/auth/me`
 - `GET /oauth2/authorization/google`
-- `GET /oauth2/authorization/facebook`
 
 Body đăng nhập mẫu:
 
