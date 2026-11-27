@@ -1886,7 +1886,10 @@ DROP PROCEDURE antam_upgrade_auth_tokens;
 -- Demo accounts share their IDs with antam_core.user_accounts.
 -- Login: <user_accounts.id>@demo.antam.local ; password: Demo@123456
 -- Demo credentials are for local/test databases only.
-INSERT INTO auth_users (id, email, password_hash, full_name, provider, role, active)
+INSERT INTO auth_users (
+    id, email, password_hash, full_name, provider, role, active,
+    email_verified, email_verified_at
+)
 SELECT id, CONCAT(id, '@demo.antam.local'),
        '$2a$10$3BRy6RU2I2/87I8OM0gH/.mPziuoxqYEauTpxR/ZDVqblvuICvKUq',
        name, 'LOCAL',
@@ -1895,7 +1898,7 @@ SELECT id, CONCAT(id, '@demo.antam.local'),
                  WHEN 'doctor' THEN 'DOCTOR'
                  WHEN 'staff' THEN 'STAFF'
                  ELSE 'PATIENT' END,
-       active
+       active, TRUE, CURRENT_TIMESTAMP(6)
 FROM antam_core.user_accounts AS demo
 WHERE demo.id IN ('root', 'admin1', 'admin2', 'admin3', 'admin4',
                   'staff-b1', 'staff-b2', 'staff-b3', 'staff-b4',
@@ -1906,6 +1909,15 @@ WHERE demo.id IN ('root', 'admin1', 'admin2', 'admin3', 'admin4',
   AND NOT EXISTS (SELECT 1 FROM auth_users existing WHERE existing.id = demo.id)
   AND NOT EXISTS (SELECT 1 FROM auth_users existing
                   WHERE existing.email = CONCAT(demo.id, '@demo.antam.local'));
+
+-- Keep previously seeded demo accounts immediately usable after adding email verification.
+UPDATE auth_users
+SET email_verified = TRUE,
+    email_verified_at = COALESCE(email_verified_at, CURRENT_TIMESTAMP(6)),
+    email_verification_token_hash = NULL,
+    email_verification_expires_at = NULL
+WHERE provider = 'LOCAL'
+  AND email = CONCAT(id, '@demo.antam.local');
 
 -- Notification service schema.
 CREATE DATABASE IF NOT EXISTS antam_notification CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

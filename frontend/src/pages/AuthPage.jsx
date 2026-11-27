@@ -14,6 +14,7 @@ export function AuthPage() {
   const [mode, setMode] = useState('login');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [verificationEmail, setVerificationEmail] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -39,7 +40,7 @@ export function AuthPage() {
           password: fields.password,
         });
         form.reset();
-        setMode('login');
+        setVerificationEmail(fields.email);
         setSuccess(response.message);
       } else {
         const account = await login({ email: fields.email, password: fields.password });
@@ -56,6 +57,25 @@ export function AuthPage() {
     setMode(next);
     setError('');
     setSuccess('');
+  }
+
+  async function resendVerification() {
+    setSubmitting(true);
+    setError('');
+    setSuccess('');
+    try {
+      const response = await authApi.resendVerification(verificationEmail);
+      setSuccess(response.message);
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  function continueToLogin() {
+    setVerificationEmail('');
+    selectMode('login');
   }
 
   return (
@@ -102,66 +122,142 @@ export function AuthPage() {
             </button>
           ))}
         </div>
-        <h2>{mode === 'login' ? 'Đăng nhập bệnh nhân' : 'Tạo tài khoản bệnh nhân'}</h2>
-        <form className="space-y-4" onSubmit={submit}>
-          {mode === 'register' && (
-            <Field label="Họ và tên" required>
-              <input name="fullName" autoComplete="name" required />
-            </Field>
-          )}
-          <Field label="Email (tên đăng nhập)" required>
-            <input name="email" type="email" autoComplete="email" required />
-          </Field>
-          <Field label="Mật khẩu" hint="Ít nhất 8 ký tự." required>
-            <div className="flex items-center gap-2">
-              <input
-                name="password"
-                type={showPassword ? 'text' : 'password'}
-                minLength="8"
-                autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-                required
-              />
-              <button
-                type="button"
-                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
-                aria-pressed={showPassword}
-                onClick={() => setShowPassword((current) => !current)}
-                className="shrink-0 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-sky-700"
-              >
-                {showPassword ? 'Ẩn' : 'Hiện'}
-              </button>
-            </div>
-          </Field>
-          {mode === 'login' && (
-            <div className="flex flex-wrap justify-between gap-2 text-sm font-semibold text-sky-700">
-              <Link to="/quen-mat-khau">Quên mật khẩu?</Link>
-              <Link to="/gui-lai-xac-minh">Gửi lại email xác minh</Link>
-            </div>
-          )}
-          {success && (
-            <p
-              className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
-              role="status"
-            >
-              {success}
-            </p>
-          )}
-          <Alert error={error} />
-          <Button className="w-full" type="submit" disabled={submitting}>
-            {submitting ? 'Đang xử lý…' : mode === 'register' ? 'Tạo tài khoản' : 'Đăng nhập'}
-          </Button>
-        </form>
-        <div className="mt-5 border-t border-slate-200 pt-5">
-          <Button
-            as="a"
-            variant="secondary"
-            href={authApi.oauthUrl('google')}
-            onClick={() => setAccessToken(null)}
-            className="w-full"
+        <h2>
+          {mode === 'login'
+            ? 'Đăng nhập bệnh nhân'
+            : verificationEmail
+              ? 'Xác minh email đăng ký'
+              : 'Tạo tài khoản bệnh nhân'}
+        </h2>
+        {mode === 'register' && (
+          <ol
+            className="mb-5 grid grid-cols-2 gap-2 text-sm font-semibold"
+            aria-label="Các bước đăng ký"
           >
-            Tiếp tục với Google
-          </Button>
-        </div>
+            <li
+              className={`rounded-lg px-3 py-2 ${verificationEmail ? 'bg-emerald-50 text-emerald-800' : 'bg-sky-50 text-sky-800'}`}
+            >
+              1. Thông tin tài khoản
+            </li>
+            <li
+              className={`rounded-lg px-3 py-2 ${verificationEmail ? 'bg-sky-50 text-sky-800' : 'bg-slate-100 text-slate-500'}`}
+            >
+              2. Xác minh email
+            </li>
+          </ol>
+        )}
+        {mode === 'register' && verificationEmail ? (
+          <div className="space-y-4">
+            <div className="rounded-xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-950">
+              <p>Chúng tôi đã gửi liên kết xác minh đến:</p>
+              <strong className="break-all">{verificationEmail}</strong>
+              <p className="mt-2">
+                Mở email và nhấn liên kết xác minh. Sau khi thành công, quay lại đây để đăng nhập.
+              </p>
+            </div>
+            {success && (
+              <p
+                className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
+                role="status"
+              >
+                {success}
+              </p>
+            )}
+            <Alert error={error} />
+            <Button className="w-full" type="button" onClick={continueToLogin}>
+              Tôi đã xác minh — đến đăng nhập
+            </Button>
+            <Button
+              className="w-full"
+              type="button"
+              variant="secondary"
+              onClick={resendVerification}
+              disabled={submitting}
+            >
+              {submitting ? 'Đang gửi…' : 'Gửi lại email xác minh'}
+            </Button>
+            <button
+              type="button"
+              className="w-full text-sm font-semibold text-sky-700"
+              onClick={() => {
+                setVerificationEmail('');
+                setSuccess('');
+                setError('');
+              }}
+            >
+              Đăng ký bằng email khác
+            </button>
+          </div>
+        ) : (
+          <form className="space-y-4" onSubmit={submit}>
+            {mode === 'register' && (
+              <Field label="Họ và tên" required>
+                <input name="fullName" autoComplete="name" required />
+              </Field>
+            )}
+            <Field label="Email (tên đăng nhập)" required>
+              <input name="email" type="email" autoComplete="email" required />
+            </Field>
+            <Field label="Mật khẩu" hint="Ít nhất 8 ký tự." required>
+              <div className="flex items-center gap-2">
+                <input
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  minLength="8"
+                  autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
+                  required
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                  aria-pressed={showPassword}
+                  onClick={() => setShowPassword((current) => !current)}
+                  className="shrink-0 rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-sky-700"
+                >
+                  {showPassword ? 'Ẩn' : 'Hiện'}
+                </button>
+              </div>
+            </Field>
+            {mode === 'login' && (
+              <div className="text-right text-sm font-semibold text-sky-700">
+                <Link to="/quen-mat-khau">Quên mật khẩu?</Link>
+              </div>
+            )}
+            {mode === 'register' && (
+              <p className="text-sm text-slate-600">
+                Đã đăng ký nhưng chưa nhận được email?{' '}
+                <Link className="font-semibold text-sky-700" to="/gui-lai-xac-minh">
+                  Gửi lại email xác minh
+                </Link>
+              </p>
+            )}
+            {success && (
+              <p
+                className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
+                role="status"
+              >
+                {success}
+              </p>
+            )}
+            <Alert error={error} />
+            <Button className="w-full" type="submit" disabled={submitting}>
+              {submitting ? 'Đang xử lý…' : mode === 'register' ? 'Tạo tài khoản' : 'Đăng nhập'}
+            </Button>
+          </form>
+        )}
+        {!(mode === 'register' && verificationEmail) && (
+          <div className="mt-5 border-t border-slate-200 pt-5">
+            <Button
+              as="a"
+              variant="secondary"
+              href={authApi.oauthUrl('google')}
+              onClick={() => setAccessToken(null)}
+              className="w-full"
+            >
+              Tiếp tục với Google
+            </Button>
+          </div>
+        )}
         <p className="mt-5 text-sm text-slate-500">
           Tài khoản bệnh nhân được xác thực và lưu trong MySQL.
         </p>
