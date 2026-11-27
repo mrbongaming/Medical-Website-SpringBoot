@@ -11,13 +11,14 @@ function frontendUser(user) {
     email: user.email,
     avatarUrl: user.avatarUrl || '',
     provider: user.provider || 'local',
-    role: {
-      PATIENT: 'patient',
-      DOCTOR: 'doctor',
-      STAFF: 'staff',
-      BRANCH_ADMIN: 'branchAdmin',
-      SUPER_ADMIN: 'superAdmin',
-    }[String(user.role || 'PATIENT').toUpperCase()] || 'patient',
+    role:
+      {
+        PATIENT: 'patient',
+        DOCTOR: 'doctor',
+        STAFF: 'staff',
+        BRANCH_ADMIN: 'branchAdmin',
+        SUPER_ADMIN: 'superAdmin',
+      }[String(user.role || 'PATIENT').toUpperCase()] || 'patient',
     phone: '',
     birthDate: '',
     address: '',
@@ -294,11 +295,9 @@ export default function HospitalProvider({ children }) {
 
   async function register({ fullName, email, password }) {
     const response = await authApi.register(fullName, email, password);
-    setAccessToken(response.accessToken);
     setApiError('');
-    const account = await activateBackendAccount(response.user);
-    notify('success', 'Đăng ký thành công.');
-    return account;
+    notify('success', response.message);
+    return response;
   }
 
   async function logout() {

@@ -1818,10 +1818,70 @@ CREATE TABLE IF NOT EXISTS auth_users (
     provider_id VARCHAR(190),
     role VARCHAR(30) NOT NULL DEFAULT 'PATIENT',
     active BOOLEAN NOT NULL DEFAULT TRUE,
+    email_verified BOOLEAN NOT NULL DEFAULT TRUE,
+    email_verified_at TIMESTAMP(6) NULL DEFAULT NULL,
+    email_verification_token_hash VARCHAR(64) NULL,
+    email_verification_expires_at TIMESTAMP(6) NULL DEFAULT NULL,
+    password_reset_token_hash VARCHAR(64) NULL,
+    password_reset_expires_at TIMESTAMP(6) NULL DEFAULT NULL,
     created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
-    UNIQUE KEY uk_auth_provider (provider, provider_id)
+    UNIQUE KEY uk_auth_provider (provider, provider_id),
+    UNIQUE KEY uk_auth_email_verification_token (email_verification_token_hash),
+    UNIQUE KEY uk_auth_password_reset_token (password_reset_token_hash)
 );
+
+-- Upgrade an existing authentication database without deleting accounts.
+-- Existing/demo accounts remain verified; accounts registered after this upgrade
+-- are explicitly created as unverified by auth-service.
+DROP PROCEDURE IF EXISTS antam_upgrade_auth_tokens;
+DELIMITER $$
+CREATE PROCEDURE antam_upgrade_auth_tokens()
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                   WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
+                     AND COLUMN_NAME = 'email_verified') THEN
+        ALTER TABLE auth_users ADD COLUMN email_verified BOOLEAN NOT NULL DEFAULT TRUE AFTER active;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                   WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
+                     AND COLUMN_NAME = 'email_verified_at') THEN
+        ALTER TABLE auth_users ADD COLUMN email_verified_at TIMESTAMP(6) NULL DEFAULT NULL AFTER email_verified;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                   WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
+                     AND COLUMN_NAME = 'email_verification_token_hash') THEN
+        ALTER TABLE auth_users ADD COLUMN email_verification_token_hash VARCHAR(64) NULL AFTER email_verified_at;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                   WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
+                     AND COLUMN_NAME = 'email_verification_expires_at') THEN
+        ALTER TABLE auth_users ADD COLUMN email_verification_expires_at TIMESTAMP(6) NULL DEFAULT NULL AFTER email_verification_token_hash;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                   WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
+                     AND COLUMN_NAME = 'password_reset_token_hash') THEN
+        ALTER TABLE auth_users ADD COLUMN password_reset_token_hash VARCHAR(64) NULL AFTER email_verification_expires_at;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
+                   WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
+                     AND COLUMN_NAME = 'password_reset_expires_at') THEN
+        ALTER TABLE auth_users ADD COLUMN password_reset_expires_at TIMESTAMP(6) NULL DEFAULT NULL AFTER password_reset_token_hash;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
+                   WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
+                     AND INDEX_NAME = 'uk_auth_email_verification_token') THEN
+        ALTER TABLE auth_users ADD UNIQUE KEY uk_auth_email_verification_token (email_verification_token_hash);
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
+                   WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
+                     AND INDEX_NAME = 'uk_auth_password_reset_token') THEN
+        ALTER TABLE auth_users ADD UNIQUE KEY uk_auth_password_reset_token (password_reset_token_hash);
+    END IF;
+END$$
+DELIMITER ;
+CALL antam_upgrade_auth_tokens();
+DROP PROCEDURE antam_upgrade_auth_tokens;
 
 -- Demo accounts share their IDs with antam_core.user_accounts.
 -- Login: <user_accounts.id>@demo.antam.local ; password: Demo@123456

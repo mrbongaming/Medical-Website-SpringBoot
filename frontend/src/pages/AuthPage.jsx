@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { authApi, setAccessToken } from '../api/client';
 import { useHospital } from '../state/context';
 import { Alert } from '../components/Alert';
@@ -13,6 +13,7 @@ export function AuthPage() {
   const [params] = useSearchParams();
   const [mode, setMode] = useState('login');
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
@@ -25,19 +26,25 @@ export function AuthPage() {
 
   async function submit(event) {
     event.preventDefault();
+    const form = event.currentTarget;
     setSubmitting(true);
     setError('');
+    setSuccess('');
     try {
-      const fields = Object.fromEntries(new FormData(event.currentTarget));
-      const account =
-        mode === 'register'
-          ? await register({
-              fullName: fields.fullName,
-              email: fields.email,
-              password: fields.password,
-            })
-          : await login({ email: fields.email, password: fields.password });
-      navigate(destination(account));
+      const fields = Object.fromEntries(new FormData(form));
+      if (mode === 'register') {
+        const response = await register({
+          fullName: fields.fullName,
+          email: fields.email,
+          password: fields.password,
+        });
+        form.reset();
+        setMode('login');
+        setSuccess(response.message);
+      } else {
+        const account = await login({ email: fields.email, password: fields.password });
+        navigate(destination(account));
+      }
     } catch (caught) {
       setError(caught.message);
     } finally {
@@ -48,6 +55,7 @@ export function AuthPage() {
   function selectMode(next) {
     setMode(next);
     setError('');
+    setSuccess('');
   }
 
   return (
@@ -124,13 +132,33 @@ export function AuthPage() {
               </button>
             </div>
           </Field>
+          {mode === 'login' && (
+            <div className="flex flex-wrap justify-between gap-2 text-sm font-semibold text-sky-700">
+              <Link to="/quen-mat-khau">Quên mật khẩu?</Link>
+              <Link to="/gui-lai-xac-minh">Gửi lại email xác minh</Link>
+            </div>
+          )}
+          {success && (
+            <p
+              className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
+              role="status"
+            >
+              {success}
+            </p>
+          )}
           <Alert error={error} />
           <Button className="w-full" type="submit" disabled={submitting}>
             {submitting ? 'Đang xử lý…' : mode === 'register' ? 'Tạo tài khoản' : 'Đăng nhập'}
           </Button>
         </form>
         <div className="mt-5 border-t border-slate-200 pt-5">
-          <Button as="a" variant="secondary" href={authApi.oauthUrl('google')} onClick={() => setAccessToken(null)} className="w-full">
+          <Button
+            as="a"
+            variant="secondary"
+            href={authApi.oauthUrl('google')}
+            onClick={() => setAccessToken(null)}
+            className="w-full"
+          >
             Tiếp tục với Google
           </Button>
         </div>

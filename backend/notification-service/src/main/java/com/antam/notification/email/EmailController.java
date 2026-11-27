@@ -33,8 +33,31 @@ public class EmailController {
         return new DeliveryResponse(delivery.getId(), delivery.getStatus());
     }
 
+    @PostMapping("/verify-email")
+    public DeliveryResponse verifyEmail(@Valid @RequestBody ActionLinkRequest request) {
+        var delivery = emails.send(request.to(), "Xác minh email tài khoản An Tâm",
+                "Xin chào " + request.name() + ",\n\nHãy mở liên kết sau để xác minh email của bạn:\n"
+                        + request.url() + "\n\nLiên kết có thời hạn và chỉ dùng được một lần."
+                        + " Nếu bạn không đăng ký tài khoản này, hãy bỏ qua email.\n\nBệnh viện An Tâm",
+                "EMAIL_VERIFICATION");
+        return new DeliveryResponse(delivery.getId(), delivery.getStatus());
+    }
+
+    @PostMapping("/password-reset")
+    public DeliveryResponse passwordReset(@Valid @RequestBody ActionLinkRequest request) {
+        var delivery = emails.send(request.to(), "Đặt lại mật khẩu tài khoản An Tâm",
+                "Xin chào " + request.name() + ",\n\nHãy mở liên kết sau để đặt lại mật khẩu:\n"
+                        + request.url() + "\n\nLiên kết có thời hạn và chỉ dùng được một lần."
+                        + " Nếu bạn không yêu cầu đổi mật khẩu, hãy bỏ qua email.\n\nBệnh viện An Tâm",
+                "PASSWORD_RESET");
+        return new DeliveryResponse(delivery.getId(), delivery.getStatus());
+    }
+
     public record WelcomeRequest(@Email @NotBlank String to, @NotBlank @Size(max = 150) String name) {}
     public record AppointmentRequest(@Email @NotBlank String to, @NotBlank String name,
             @NotBlank String appointmentCode, @NotBlank String schedule) {}
+    public record ActionLinkRequest(@Email @NotBlank String to,
+            @NotBlank @Size(max = 150) String name,
+            @NotBlank @Size(max = 2048) String url) {}
     public record DeliveryResponse(String id, String status) {}
 }

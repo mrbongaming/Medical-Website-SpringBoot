@@ -5,6 +5,8 @@ import com.antam.auth.security.OAuthSuccessHandler;
 import com.antam.auth.security.TokenService;
 import com.antam.auth.user.UserService;
 import jakarta.validation.Valid;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
@@ -23,24 +25,59 @@ public class AuthController {
     private final UserService users;
     private final TokenService tokens;
     private final NotificationClient notifications;
+    private final String frontendUrl;
     private final boolean secureCookie;
     private final String cookieSameSite;
 
     public AuthController(UserService users, TokenService tokens, NotificationClient notifications,
+            @Value("${app.frontend-url}") String frontendUrl,
             @Value("${app.jwt.cookie-secure}") boolean secureCookie,
             @Value("${app.jwt.cookie-same-site}") String cookieSameSite) {
         this.users = users;
         this.tokens = tokens;
         this.notifications = notifications;
+        this.frontendUrl = frontendUrl.replaceAll("/$", "");
         this.secureCookie = secureCookie;
         this.cookieSameSite = cookieSameSite;
     }
 
     @PostMapping("/register")
-    public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-        var user = users.register(request.email(), request.password(), request.fullName());
+    public ResponseEntity<MessageResponse> register(@Valid @RequestBody RegisterRequest request) {
+        var issued = users.register(request.email(), request.password(), request.fullName());
+        notifications.sendEmailVerification(issued.user(), actionUrl("/xac-minh-email", issued.token()));
+        return ResponseEntity.ok(new MessageResponse(
+                "Đăng ký thành công. Vui lòng kiểm tra email để xác minh tài khoản trước khi đăng nhập."));
+    }
+
+    @PostMapping("/email/verify")
+    public MessageResponse verifyEmail(@Valid @RequestBody TokenRequest request) {
+        var user = users.verifyEmail(request.token());
         notifications.sendWelcome(user);
-        return response(user);
+        return new MessageResponse("Xác minh email thành công. Bạn có thể đăng nhập ngay bây giờ.");
+    }
+
+    @PostMapping("/email/resend")
+    public MessageResponse resendVerification(@Valid @RequestBody EmailRequest request) {
+        users.requestEmailVerification(request.email()).ifPresent(issued ->
+                notifications.sendEmailVerification(issued.user(),
+                        actionUrl("/xac-minh-email", issued.token())));
+        return new MessageResponse(
+                "Nếu tài khoản tồn tại và chưa xác minh, hệ thống đã gửi một email xác minh mới.");
+    }
+
+    @PostMapping("/password/forgot")
+    public MessageResponse forgotPassword(@Valid @RequestBody EmailRequest request) {
+        users.requestPasswordReset(request.email()).ifPresent(issued ->
+                notifications.sendPasswordReset(issued.user(),
+                        actionUrl("/dat-lai-mat-khau", issued.token())));
+        return new MessageResponse(
+                "Nếu email thuộc một tài khoản hợp lệ, hệ thống đã gửi hướng dẫn đặt lại mật khẩu.");
+    }
+
+    @PostMapping("/password/reset")
+    public MessageResponse resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        users.resetPassword(request.token(), request.password());
+        return new MessageResponse("Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.");
     }
 
     @PostMapping("/login")
@@ -68,5 +105,10 @@ public class AuthController {
                 .header(HttpHeaders.SET_COOKIE,
                         OAuthSuccessHandler.authCookie(token, secureCookie, cookieSameSite).toString())
                 .body(AuthResponse.of(token, user));
+    }
+
+    private String actionUrl(String path, String token) {
+        return frontendUrl + path + "?token="
+                + URLEncoder.encode(token, StandardCharsets.UTF_8);
     }
 }

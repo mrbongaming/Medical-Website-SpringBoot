@@ -101,6 +101,30 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ fullName, email, password }),
     }),
+  verifyEmail: (token) =>
+    request('/api/auth/email/verify', {
+      skipAuth: true,
+      method: 'POST',
+      body: JSON.stringify({ token }),
+    }),
+  resendVerification: (email) =>
+    request('/api/auth/email/resend', {
+      skipAuth: true,
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  forgotPassword: (email) =>
+    request('/api/auth/password/forgot', {
+      skipAuth: true,
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
+  resetPassword: (token, password) =>
+    request('/api/auth/password/reset', {
+      skipAuth: true,
+      method: 'POST',
+      body: JSON.stringify({ token, password }),
+    }),
   me: async () => {
     const hadToken = Boolean(accessToken);
     try {

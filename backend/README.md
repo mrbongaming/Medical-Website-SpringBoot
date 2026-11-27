@@ -8,13 +8,14 @@ Spring Data JPA, Spring Email và MySQL/MariaDB của XAMPP.
 | Service | Cổng | Database | Trách nhiệm |
 | --- | ---: | --- | --- |
 | `api-gateway` | 8080 | Không | Điểm vào duy nhất, route API và xử lý CORS |
-| `auth-service` | 8081 | `antam_auth` | Đăng ký, đăng nhập, Google OAuth2, phát JWT |
+| `auth-service` | 8081 | `antam_auth` | Đăng ký, xác minh email, quên mật khẩu, đăng nhập, Google OAuth2, phát JWT |
 | `core-service` | 8082 | `antam_core` | Cơ sở, chuyên khoa, bác sĩ, gói khám và lịch khám |
 | `notification-service` | 8083 | `antam_notification` | Gửi email bằng Spring Email và lưu trạng thái gửi |
 
 Mỗi service nghiệp vụ sở hữu schema riêng trên cùng MySQL XAMPP. JWT được ký tại
 `auth-service` và xác minh tại `core-service`. Khi đăng ký, `auth-service` gọi API
-nội bộ của `notification-service` bằng khóa `X-Internal-Key` để gửi email chào mừng.
+nội bộ của `notification-service` bằng khóa `X-Internal-Key` để gửi email xác minh,
+đặt lại mật khẩu và chào mừng.
 
 ## 1. Cấu hình `.env` cho XAMPP
 
@@ -83,6 +84,9 @@ MySQL 8.0.16 trở lên thực thi các ràng buộc `CHECK`.
 Nếu database đã có dữ liệu, chạy lại chính file này để cập nhật cấu trúc hồ sơ và
 bổ sung đăng nhập mẫu còn thiếu. Phần khởi tạo dữ liệu demo sẽ được bỏ qua;
 tài khoản và mật khẩu hiện có được giữ nguyên. Nên sao lưu database trước khi nâng cấp.
+Script cũng bổ sung các cột xác minh email và đặt lại mật khẩu trong `antam_auth.auth_users`.
+Do `auth-service` dùng `ddl-auto=validate`, service sẽ không khởi động với database cũ cho đến
+khi script nâng cấp này đã được chạy.
 Nếu `notification-service` đã tạo `antam_notification.email_deliveries` bằng Flyway,
 bảng đó cũng được giữ nguyên.
 
@@ -281,10 +285,19 @@ MAIL_PORT=587
 MAIL_USERNAME=your-account@gmail.com
 MAIL_PASSWORD=your-16-character-app-password
 MAIL_FROM=your-account@gmail.com
+EMAIL_VERIFICATION_EXPIRATION=PT24H
+PASSWORD_RESET_EXPIRATION=PT30M
 ```
 
 Mỗi lần gửi được ghi vào bảng `email_deliveries` với trạng thái `PENDING`, `SENT`
-hoặc `FAILED`.
+hoặc `FAILED`. Đăng ký bằng email/mật khẩu không tạo phiên đăng nhập ngay: người dùng phải
+mở liên kết xác minh được gửi tới email trước. Link xác minh mặc định có hiệu lực 24 giờ;
+link quên mật khẩu có hiệu lực 30 phút. Hai loại link đều chỉ dùng được một lần và database
+chỉ lưu mã băm SHA-256 của token, không lưu token thô.
+
+Các link trong email được tạo từ `FRONTEND_URL`. Khi frontend chạy trên Vercel, biến này phải
+là origin Vercel thật (ví dụ `https://medical-website-spring-boot.vercel.app`), không phải URL
+Cloudflare Tunnel. Tunnel chỉ được dùng cho `VITE_API_BASE_URL` và OAuth redirect của backend.
 
 ## 5. Build, test và chạy
 
@@ -335,6 +348,10 @@ reactor (`packaging=pom`), không có class `main`. Frontend chỉ gọi gateway
 - `POST /api/auth/login`
 - `POST /api/auth/logout`
 - `GET /api/auth/me`
+- `POST /api/auth/email/verify` - xác minh email bằng token
+- `POST /api/auth/email/resend` - gửi lại email xác minh (phản hồi chung, không tiết lộ tài khoản)
+- `POST /api/auth/password/forgot` - gửi link đặt lại mật khẩu (phản hồi chung)
+- `POST /api/auth/password/reset` - đặt mật khẩu mới bằng token một lần
 - `GET /oauth2/authorization/google`
 
 Body đăng nhập mẫu:

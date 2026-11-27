@@ -22,13 +22,30 @@ public class NotificationClient {
     }
 
     public void sendWelcome(AuthUser user) {
+        send("/internal/emails/welcome",
+                Map.of("to", user.getEmail(), "name", user.getFullName()), "chào mừng", user);
+    }
+
+    public void sendEmailVerification(AuthUser user, String verificationUrl) {
+        send("/internal/emails/verify-email",
+                Map.of("to", user.getEmail(), "name", user.getFullName(), "url", verificationUrl),
+                "xác minh", user);
+    }
+
+    public void sendPasswordReset(AuthUser user, String resetUrl) {
+        send("/internal/emails/password-reset",
+                Map.of("to", user.getEmail(), "name", user.getFullName(), "url", resetUrl),
+                "đặt lại mật khẩu", user);
+    }
+
+    private void send(String path, Map<String, String> body, String kind, AuthUser user) {
         try {
-            client.post().uri("/internal/emails/welcome")
+            client.post().uri(path)
                     .header("X-Internal-Key", internalKey)
-                    .body(Map.of("to", user.getEmail(), "name", user.getFullName()))
+                    .body(body)
                     .retrieve().toBodilessEntity();
         } catch (RuntimeException exception) {
-            log.warn("Không thể gửi email chào mừng cho {}: {}", user.getEmail(), exception.getMessage());
+            log.warn("Không thể gửi email {} cho {}: {}", kind, user.getEmail(), exception.getMessage());
         }
     }
 }
