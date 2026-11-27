@@ -150,6 +150,60 @@ Frontend lưu token trong bộ nhớ trình duyệt để giữ phiên khi tải
 lại trình duyệt; đăng xuất sẽ xóa token đó. Sau khi đổi `JWT_EXPIRATION`, cần khởi
 động lại `auth-service` và đăng nhập lại để nhận token với thời hạn mới.
 
+### Khóa JWT, khóa nội bộ và cấu hình cookie
+
+Các giá trị `JWT_SECRET` và `INTERNAL_API_KEY` không được cấp bởi Google, Vercel
+hay Cloudflare. Đây là hai khóa bí mật khác nhau do người triển khai tự tạo:
+
+- `JWT_SECRET` dùng để `auth-service` ký JWT và `core-service` xác minh JWT. Khóa
+  phải có ít nhất 32 byte; thay khóa sẽ làm mọi phiên đăng nhập cũ hết hiệu lực.
+- `INTERNAL_API_KEY` xác thực các lời gọi nội bộ, chẳng hạn `auth-service` gọi
+  `notification-service`; không dùng khóa này làm mật khẩu người dùng.
+- `JWT_EXPIRATION` là thời hạn JWT theo định dạng ISO-8601 Duration: `PT30M` là
+  30 phút, `PT8H` là 8 giờ, `PT24H` là 24 giờ và `P7D` là 7 ngày.
+- `JWT_COOKIE_SECURE` quyết định cookie chỉ được gửi qua HTTPS hay không.
+- `JWT_COOKIE_SAME_SITE` điều khiển việc gửi cookie giữa các site khác nhau.
+
+Mở **PowerShell** và chạy đoạn sau để tạo sẵn hai dòng cấu hình ngẫu nhiên độc lập:
+
+```powershell
+function New-AntamSecret {
+    $bytes = New-Object byte[] 64
+    $generator = [Security.Cryptography.RandomNumberGenerator]::Create()
+    try {
+        $generator.GetBytes($bytes)
+        [Convert]::ToBase64String($bytes)
+    } finally {
+        $generator.Dispose()
+    }
+}
+
+"JWT_SECRET=$(New-AntamSecret)"
+"INTERNAL_API_KEY=$(New-AntamSecret)"
+```
+
+Sao chép hai dòng kết quả vào `backend/.env`; không dùng chung một giá trị cho cả
+hai khóa và không commit file `.env`. Ví dụ cấu hình local:
+
+```dotenv
+JWT_SECRET=<chuỗi ngẫu nhiên thứ nhất>
+JWT_EXPIRATION=PT8H
+JWT_COOKIE_SECURE=false
+JWT_COOKIE_SAME_SITE=Lax
+INTERNAL_API_KEY=<chuỗi ngẫu nhiên thứ hai>
+```
+
+Khi frontend ở Vercel và backend được công khai bằng HTTPS Cloudflare Tunnel, dùng:
+
+```dotenv
+JWT_COOKIE_SECURE=true
+JWT_COOKIE_SAME_SITE=None
+```
+
+Sau khi đổi `JWT_SECRET`, khởi động lại ít nhất `auth-service` và `core-service`.
+Sau khi đổi `INTERNAL_API_KEY`, khởi động lại `auth-service` và
+`notification-service`.
+
 Frontend đã đọc biến này từ `frontend/.env`; file `.env` của backend không truyền
 biến sang frontend. Tạo file bằng Command Prompt:
 
@@ -195,9 +249,18 @@ GOOGLE_CLIENT_SECRET=GOCSPX-xxxxxxxxxxxxxxxx
 Các chuỗi trên chỉ là ví dụ minh họa và không đăng nhập được. Không nhập địa chỉ
 Gmail hoặc mật khẩu Gmail vào hai biến này.
 
-Callback URL cần khai báo trong Google Cloud Console:
+Callback URL local cần khai báo trong Google Cloud Console và `backend/.env`:
 
-- `http://localhost:8080/login/oauth2/code/google`
+```dotenv
+GOOGLE_REDIRECT_URI=http://localhost:8081/login/oauth2/code/google
+```
+
+Khi frontend chạy trên Vercel và backend qua Cloudflare Tunnel, thay bằng URL HTTPS
+đang hoạt động rồi đăng ký chính xác cùng URI trong Google Cloud Console:
+
+```dotenv
+GOOGLE_REDIRECT_URI=https://ten-tunnel.trycloudflare.com/login/oauth2/code/google
+```
 
 Frontend bắt đầu đăng nhập Google bằng URL:
 
