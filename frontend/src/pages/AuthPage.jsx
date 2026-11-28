@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { authApi, setAccessToken } from '../api/client';
 import { useHospital } from '../state/context';
 import { Alert } from '../components/Alert';
@@ -10,6 +10,7 @@ import { roleWorkspacePath } from '../helpers/StaffHelpers';
 export function AuthPage() {
   const { login, register, apiState } = useHospital();
   const navigate = useNavigate();
+  const location = useLocation();
   const [params] = useSearchParams();
   const [mode, setMode] = useState('login');
   const [error, setError] = useState('');
@@ -134,7 +135,7 @@ export function AuthPage() {
               <Link to="/quen-mat-khau">Quên mật khẩu?</Link>
             </div>
           )}
-          <Alert error={error} />
+          <Alert error={error} success={location.state?.message} />
           <Button className="w-full" type="submit" disabled={submitting}>
             {submitting ? 'Đang xử lý…' : mode === 'register' ? 'Tạo tài khoản' : 'Đăng nhập'}
           </Button>

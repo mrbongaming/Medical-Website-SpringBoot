@@ -58,6 +58,8 @@ npm run dev
 - Khôi phục phiên đăng nhập bằng cookie `ANTAM_TOKEN`.
 - Đọc cơ sở, chuyên khoa, khoa/phòng, bác sĩ và gói khám từ MySQL qua `core-service`.
 - Đọc lịch hẹn của bệnh nhân đã đăng nhập từ `GET /api/appointments`.
+- Hiển thị chatbot ở mép phải cho người đã đăng nhập; chatbot chỉ điều hướng trong
+  hệ thống và luôn cảnh báo không được dùng AI để chẩn đoán bệnh.
 
 Trang đăng nhập hiển thị trạng thái backend. Khi gateway, service hoặc database
 không kết nối được, các trang danh mục công khai hiển thị lỗi và nút thử lại thay

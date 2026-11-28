@@ -352,6 +352,7 @@ reactor (`packaging=pom`), không có class `main`. Frontend chỉ gọi gateway
 - `POST /api/auth/password/forgot` - gửi link đặt lại mật khẩu (phản hồi chung)
 - `POST /api/auth/password/reset` - đặt mật khẩu mới bằng token một lần
 - `GET /oauth2/authorization/google`
+- `POST /api/chat` - chatbot điều hướng An Tâm, yêu cầu JWT; không chẩn đoán hoặc kê đơn
 
 Body đăng nhập mẫu:
 
@@ -374,6 +375,20 @@ Body đăng nhập mẫu:
 
 Client ngoài trình duyệt có thể gửi JWT qua `Authorization: Bearer <token>`. Trình
 duyệt dùng cookie `HttpOnly` và cần đặt `credentials: "include"` khi gọi khác origin.
+
+### Cấu hình chatbot AI
+
+Đặt khóa API ở `backend/.env`, không đặt trong frontend hoặc biến `VITE_*`:
+
+```dotenv
+OPENAI_API_KEY=sk-...
+OPENAI_MODEL=gpt-5-mini
+OPENAI_BASE_URL=https://api.openai.com
+```
+
+Khởi động lại `core-service` sau khi đổi cấu hình. Nếu chưa có khóa, chatbot vẫn
+điều hướng cơ bản dựa trên danh mục trong database. System rules, bộ chặn yêu cầu
+chẩn đoán/kê đơn và cảnh báo pháp lý đều được áp dụng ở backend.
 
 ## Lưu ý bảo mật
 

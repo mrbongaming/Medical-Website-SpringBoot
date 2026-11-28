@@ -31,3 +31,8 @@ app:
       payment-url: ${VNPAY_PAYMENT_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
       return-url: ${VNPAY_RETURN_URL:}
       ipn-url: ${VNPAY_IPN_URL:}
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:}
+      model: ${OPENAI_MODEL:gpt-5-mini}
+      base-url: ${OPENAI_BASE_URL:https://api.openai.com}

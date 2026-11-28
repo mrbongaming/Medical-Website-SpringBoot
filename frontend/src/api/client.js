@@ -159,6 +159,14 @@ export const appointmentApi = {
     }),
 };
 
+export const chatApi = {
+  send: (message, history = []) =>
+    request('/api/chat', {
+      method: 'POST',
+      body: JSON.stringify({ message, history }),
+    }),
+};
+
 export const profileApi = {
   get: () => request('/api/profile'),
   update: (profile) =>

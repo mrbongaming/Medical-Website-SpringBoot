@@ -1,14 +1,14 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { authApi } from '../api/client';
 import { AuthActionCard } from '../components/AuthActionCard';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 
 export function ResetPasswordPage() {
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const token = params.get('token') || '';
-  const [message, setMessage] = useState('');
   const [error, setError] = useState(token ? '' : 'Liên kết đặt lại mật khẩu không có token.');
   const [submitting, setSubmitting] = useState(false);
 
@@ -23,9 +23,11 @@ export function ResetPasswordPage() {
     setSubmitting(true);
     setError('');
     try {
-      const response = await authApi.resetPassword(token, fields.password);
-      setMessage(response.message);
-      form.reset();
+      await authApi.resetPassword(token, fields.password);
+      navigate('/dang-nhap', {
+        replace: true,
+        state: { message: 'Đặt lại mật khẩu thành công. Hãy đăng nhập lại.' },
+      });
     } catch (caught) {
       setError(caught.message);
     } finally {
@@ -47,7 +49,7 @@ export function ResetPasswordPage() {
             maxLength="72"
             autoComplete="new-password"
             required
-            disabled={!token || Boolean(message)}
+            disabled={!token || submitting}
           />
         </Field>
         <Field label="Nhập lại mật khẩu mới" required>
@@ -58,17 +60,9 @@ export function ResetPasswordPage() {
             maxLength="72"
             autoComplete="new-password"
             required
-            disabled={!token || Boolean(message)}
+            disabled={!token || submitting}
           />
         </Field>
-        {message && (
-          <p
-            className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900"
-            role="status"
-          >
-            {message}
-          </p>
-        )}
         {error && (
           <p
             className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-800"
@@ -77,11 +71,9 @@ export function ResetPasswordPage() {
             {error}
           </p>
         )}
-        {!message && (
-          <Button className="w-full" type="submit" disabled={!token || submitting}>
-            {submitting ? 'Đang lưu…' : 'Đặt lại mật khẩu'}
-          </Button>
-        )}
+        <Button className="w-full" type="submit" disabled={!token || submitting}>
+          {submitting ? 'Đang lưu…' : 'Đặt lại mật khẩu'}
+        </Button>
       </form>
     </AuthActionCard>
   );

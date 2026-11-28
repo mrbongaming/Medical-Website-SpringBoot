@@ -86,6 +86,17 @@ class BackendApplicationTests {
         assertThat(response.statusCode()).isEqualTo(401);
     }
 
+    @Test
+    void chatEndpointRequiresAuthentication() throws Exception {
+        var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + "/api/chat"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"message\":\"Tôi nên khám ở đâu?\"}"))
+                .build();
+
+        var response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        assertThat(response.statusCode()).isEqualTo(401);
+    }
+
     private HttpResponse<String> get(String path) throws Exception {
         var request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .GET()

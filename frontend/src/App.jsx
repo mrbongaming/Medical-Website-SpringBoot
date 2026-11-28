@@ -38,6 +38,7 @@ import { DispensingPage } from './pages/DispensingPage';
 import { AuditPage } from './pages/AuditPage';
 import { AlertsPage } from './pages/AlertsPage';
 import { ContentPage } from './pages/ContentPage';
+import { AiChatbox } from './components/AiChatbox';
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 
 const router = createBrowserRouter(
@@ -154,6 +155,7 @@ export default function App() {
   return (
     <HospitalProvider>
       <RouterProvider router={router} />
+      <AiChatbox />
     </HospitalProvider>
   );
 }
