@@ -44,26 +44,24 @@ public class AuthController {
     @PostMapping("/register")
     public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody RegisterRequest request) {
         var issued = users.register(request.email(), request.password(), request.fullName());
-        notifications.sendEmailVerification(issued.user(),
-                actionUrl("/xac-minh-email", issued.verificationToken()));
+        notifications.sendEmailVerification(issued.user(), issued.code());
         return ResponseEntity.ok(new RegistrationResponse(
-                "Đăng ký thành công. Vui lòng kiểm tra email để xác minh tài khoản trước khi đăng nhập.",
-                issued.registrationToken()));
+                "Đăng ký thành công. Mã xác minh 6 chữ số đã được gửi tới email và có hiệu lực trong 2 phút."));
     }
 
     @PostMapping("/email/verify")
-    public MessageResponse verifyEmail(@Valid @RequestBody TokenRequest request) {
-        var user = users.verifyEmail(request.token());
+    public MessageResponse verifyEmail(@AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody VerificationCodeRequest request) {
+        var user = users.verifyEmail(jwt.getSubject(), request.code());
         notifications.sendWelcome(user);
-        return new MessageResponse("Xác minh email thành công. Bạn có thể đăng nhập ngay bây giờ.");
+        return new MessageResponse("Xác minh email thành công.");
     }
 
     @PostMapping("/email/resend")
-    public MessageResponse resendVerification(@Valid @RequestBody TokenRequest request) {
-        var issued = users.resendEmailVerification(request.token());
-        notifications.sendEmailVerification(issued.user(),
-                actionUrl("/xac-minh-email", issued.token()));
-        return new MessageResponse("Đã gửi lại email xác minh trong phiên đăng ký hiện tại.");
+    public MessageResponse resendVerification(@AuthenticationPrincipal Jwt jwt) {
+        var issued = users.resendEmailVerification(jwt.getSubject());
+        notifications.sendEmailVerification(issued.user(), issued.code());
+        return new MessageResponse("Đã gửi mã xác minh mới. Mã có hiệu lực trong 2 phút.");
     }
 
     @PostMapping("/password/forgot")
@@ -88,8 +86,7 @@ public class AuthController {
 
     @GetMapping("/me")
     public AuthResponse.UserView me(@AuthenticationPrincipal Jwt jwt) {
-        return new AuthResponse.UserView(jwt.getSubject(), jwt.getClaimAsString("email"),
-                jwt.getClaimAsString("name"), null, null, jwt.getClaimAsString("role"));
+        return AuthResponse.UserView.of(users.getById(jwt.getSubject()));
     }
 
     @PostMapping("/logout")

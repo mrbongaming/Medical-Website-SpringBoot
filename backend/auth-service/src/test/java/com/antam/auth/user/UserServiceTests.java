@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest(properties = {
@@ -18,40 +19,68 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class UserServiceTests {
     @Autowired private UserService users;
+    @Autowired private AuthUserRepository repository;
+    @Autowired private PasswordEncoder passwordEncoder;
 
     @Test
-    void localAccountMustVerifyEmailBeforeLogin() {
+    void verificationCodeIsSixDigitsStoredHashedAndSingleUse() {
         var issued = users.register("verify@example.com", "OldPassword123", "Người kiểm thử");
 
-        assertThatThrownBy(() -> users.authenticate("verify@example.com", "OldPassword123"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("chưa được xác minh");
+        assertThat(issued.code()).matches("\\d{6}");
+        assertThat(issued.user().getEmailVerificationCodeHash()).isNotEqualTo(issued.code());
+        assertThat(issued.user().getEmailVerificationExpiresAt()).isAfter(java.time.Instant.now());
+        assertThat(issued.user().getEmailVerificationExpiresAt())
+                .isBeforeOrEqualTo(java.time.Instant.now().plus(java.time.Duration.ofMinutes(2)));
+        assertThat(users.authenticate("verify@example.com", "OldPassword123").isEmailVerified())
+                .isFalse();
 
-        users.verifyEmail(issued.verificationToken());
+        var wrongCode = "000000".equals(issued.code()) ? "000001" : "000000";
+        assertThatThrownBy(() -> users.verifyEmail(issued.user().getId(), wrongCode))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("không đúng");
+        users.verifyEmail(issued.user().getId(), issued.code());
 
         assertThat(users.authenticate("verify@example.com", "OldPassword123").isEmailVerified())
                 .isTrue();
-        assertThatThrownBy(() -> users.verifyEmail(issued.verificationToken()))
+        assertThatThrownBy(() -> users.verifyEmail(issued.user().getId(), issued.code()))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
-    void verificationCanOnlyBeResentWithActiveRegistrationSession() {
+    void resendingInvalidatesPreviousVerificationCode() {
         var registration = users.register(
                 "session@example.com", "OldPassword123", "Người trong phiên đăng ký");
 
-        var resent = users.resendEmailVerification(registration.registrationToken());
-        users.verifyEmail(resent.token());
-
-        assertThatThrownBy(() -> users.resendEmailVerification(registration.registrationToken()))
+        var resent = users.resendEmailVerification(registration.user().getId());
+        assertThat(resent.code()).matches("\\d{6}");
+        assertThatThrownBy(() -> users.verifyEmail(registration.user().getId(), registration.code()))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Phiên đăng ký");
+                .hasMessageContaining("không đúng");
+        users.verifyEmail(registration.user().getId(), resent.code());
+
+        assertThatThrownBy(() -> users.resendEmailVerification(registration.user().getId()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("đã được xác minh");
+    }
+
+    @Test
+    void expiredVerificationCodeIsRejected() {
+        var registration = users.register(
+                "expired@example.com", "OldPassword123", "Người có mã hết hạn");
+        registration.user().prepareEmailVerification(passwordEncoder.encode(registration.code()),
+                java.time.Instant.now().minusSeconds(1));
+        repository.save(registration.user());
+
+        assertThatThrownBy(() -> users.verifyEmail(
+                registration.user().getId(), registration.code()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("hết hạn");
     }
 
     @Test
     void passwordResetTokenIsSingleUse() {
         var registration = users.register("reset@example.com", "OldPassword123", "Người đặt lại");
-        users.verifyEmail(registration.verificationToken());
+        users.verifyEmail(registration.user().getId(), registration.code());
         var reset = users.requestPasswordReset("reset@example.com").orElseThrow();
 
         users.resetPassword(reset.token(), "NewPassword456");

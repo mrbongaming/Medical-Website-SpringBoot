@@ -1820,7 +1820,7 @@ CREATE TABLE IF NOT EXISTS auth_users (
     active BOOLEAN NOT NULL DEFAULT TRUE,
     email_verified BOOLEAN NOT NULL DEFAULT TRUE,
     email_verified_at TIMESTAMP(6) NULL DEFAULT NULL,
-    email_verification_token_hash VARCHAR(64) NULL,
+    email_verification_code_hash VARCHAR(64) NULL,
     email_verification_expires_at TIMESTAMP(6) NULL DEFAULT NULL,
     registration_session_token_hash VARCHAR(64) NULL,
     registration_session_expires_at TIMESTAMP(6) NULL DEFAULT NULL,
@@ -1829,7 +1829,7 @@ CREATE TABLE IF NOT EXISTS auth_users (
     created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     updated_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
     UNIQUE KEY uk_auth_provider (provider, provider_id),
-    UNIQUE KEY uk_auth_email_verification_token (email_verification_token_hash),
+    UNIQUE KEY uk_auth_email_verification_code (email_verification_code_hash),
     UNIQUE KEY uk_auth_registration_session_token (registration_session_token_hash),
     UNIQUE KEY uk_auth_password_reset_token (password_reset_token_hash)
 );
@@ -1853,13 +1853,13 @@ BEGIN
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
                    WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
-                     AND COLUMN_NAME = 'email_verification_token_hash') THEN
-        ALTER TABLE auth_users ADD COLUMN email_verification_token_hash VARCHAR(64) NULL AFTER email_verified_at;
+                     AND COLUMN_NAME = 'email_verification_code_hash') THEN
+        ALTER TABLE auth_users ADD COLUMN email_verification_code_hash VARCHAR(64) NULL AFTER email_verified_at;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
                    WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
                      AND COLUMN_NAME = 'email_verification_expires_at') THEN
-        ALTER TABLE auth_users ADD COLUMN email_verification_expires_at TIMESTAMP(6) NULL DEFAULT NULL AFTER email_verification_token_hash;
+        ALTER TABLE auth_users ADD COLUMN email_verification_expires_at TIMESTAMP(6) NULL DEFAULT NULL AFTER email_verification_code_hash;
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.COLUMNS
                    WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
@@ -1888,8 +1888,8 @@ BEGIN
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
                    WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
-                     AND INDEX_NAME = 'uk_auth_email_verification_token') THEN
-        ALTER TABLE auth_users ADD UNIQUE KEY uk_auth_email_verification_token (email_verification_token_hash);
+                     AND INDEX_NAME = 'uk_auth_email_verification_code') THEN
+        ALTER TABLE auth_users ADD UNIQUE KEY uk_auth_email_verification_code (email_verification_code_hash);
     END IF;
     IF NOT EXISTS (SELECT 1 FROM information_schema.STATISTICS
                    WHERE TABLE_SCHEMA = 'antam_auth' AND TABLE_NAME = 'auth_users'
@@ -1932,7 +1932,7 @@ WHERE demo.id IN ('root', 'admin1', 'admin2', 'admin3', 'admin4',
 UPDATE auth_users
 SET email_verified = TRUE,
     email_verified_at = COALESCE(email_verified_at, CURRENT_TIMESTAMP(6)),
-    email_verification_token_hash = NULL,
+    email_verification_code_hash = NULL,
     email_verification_expires_at = NULL,
     registration_session_token_hash = NULL,
     registration_session_expires_at = NULL

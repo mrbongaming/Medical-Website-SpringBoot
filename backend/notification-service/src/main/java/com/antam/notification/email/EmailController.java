@@ -34,10 +34,10 @@ public class EmailController {
     }
 
     @PostMapping("/verify-email")
-    public DeliveryResponse verifyEmail(@Valid @RequestBody ActionLinkRequest request) {
+    public DeliveryResponse verifyEmail(@Valid @RequestBody VerificationCodeRequest request) {
         var delivery = emails.send(request.to(), "Xác minh email tài khoản An Tâm",
-                "Xin chào " + request.name() + ",\n\nHãy mở liên kết sau để xác minh email của bạn:\n"
-                        + request.url() + "\n\nLiên kết có thời hạn và chỉ dùng được một lần."
+                "Xin chào " + request.name() + ",\n\nMã xác minh email của bạn là:\n\n"
+                        + request.code() + "\n\nMã có hiệu lực trong 2 phút và chỉ dùng được một lần."
                         + " Nếu bạn không đăng ký tài khoản này, hãy bỏ qua email.\n\nBệnh viện An Tâm",
                 "EMAIL_VERIFICATION");
         return new DeliveryResponse(delivery.getId(), delivery.getStatus());
@@ -59,5 +59,8 @@ public class EmailController {
     public record ActionLinkRequest(@Email @NotBlank String to,
             @NotBlank @Size(max = 150) String name,
             @NotBlank @Size(max = 2048) String url) {}
+    public record VerificationCodeRequest(@Email @NotBlank String to,
+            @NotBlank @Size(max = 150) String name,
+            @NotBlank @jakarta.validation.constraints.Pattern(regexp = "\\d{6}") String code) {}
     public record DeliveryResponse(String id, String status) {}
 }

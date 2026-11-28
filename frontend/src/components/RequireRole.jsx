@@ -17,6 +17,8 @@ export function RequireRole({ roles: allowed }) {
         replace
       />
     );
+  if (!user.emailVerified && location.pathname !== '/xac-minh-email')
+    return <Navigate to="/xac-minh-email" replace />;
   if (!allowed.includes(user.role))
     return (
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 min-h-[55vh] py-10 sm:py-14">

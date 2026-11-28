@@ -62,7 +62,6 @@ const router = createBrowserRouter(
         <Route path="dat-lich" element={<BookingPage />} />
         <Route path="dang-nhap" element={<AuthPage />} />
         <Route path="oauth/callback" element={<OAuthCallbackPage />} />
-        <Route path="xac-minh-email" element={<EmailVerificationPage />} />
         <Route path="quen-mat-khau" element={<ForgotPasswordPage />} />
         <Route path="dat-lai-mat-khau" element={<ResetPasswordPage />} />
         <Route path="thanh-toan/vnpay/ket-qua" element={<PaymentResultPage />} />
@@ -72,6 +71,7 @@ const router = createBrowserRouter(
         <Route path="lien-he" element={<InformationPage mode="contact" />} />
         <Route path="co-so-y-te/*" element={<Navigate to="/co-so" replace />} />
         <Route element={<RequireRole roles={['patient', 'doctor', 'branchAdmin', 'superAdmin']} />}>
+          <Route path="xac-minh-email" element={<EmailVerificationPage />} />
           <Route path="tai-khoan" element={<ProfilePage />} />
         </Route>
         <Route element={<RequireRole roles={['patient']} />}>

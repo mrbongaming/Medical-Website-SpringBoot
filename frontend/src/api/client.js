@@ -101,17 +101,14 @@ export const authApi = {
       method: 'POST',
       body: JSON.stringify({ fullName, email, password }),
     }),
-  verifyEmail: (token) =>
+  verifyEmail: (code) =>
     request('/api/auth/email/verify', {
-      skipAuth: true,
       method: 'POST',
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({ code }),
     }),
-  resendVerification: (token) =>
+  resendVerification: () =>
     request('/api/auth/email/resend', {
-      skipAuth: true,
       method: 'POST',
-      body: JSON.stringify({ token }),
     }),
   forgotPassword: (email) =>
     request('/api/auth/password/forgot', {

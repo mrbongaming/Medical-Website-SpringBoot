@@ -20,12 +20,9 @@ public class AuthUser {
     private boolean active;
     @Column(name = "email_verified", nullable = false) private boolean emailVerified;
     @Column(name = "email_verified_at") private Instant emailVerifiedAt;
-    @Column(name = "email_verification_token_hash", length = 64)
-    private String emailVerificationTokenHash;
+    @Column(name = "email_verification_code_hash", length = 64)
+    private String emailVerificationCodeHash;
     @Column(name = "email_verification_expires_at") private Instant emailVerificationExpiresAt;
-    @Column(name = "registration_session_token_hash", length = 64)
-    private String registrationSessionTokenHash;
-    @Column(name = "registration_session_expires_at") private Instant registrationSessionExpiresAt;
     @Column(name = "password_reset_token_hash", length = 64) private String passwordResetTokenHash;
     @Column(name = "password_reset_expires_at") private Instant passwordResetExpiresAt;
     @Column(name = "created_at", nullable = false) private Instant createdAt;
@@ -57,32 +54,22 @@ public class AuthUser {
         this.avatarUrl = avatarUrl;
         this.emailVerified = true;
         this.emailVerifiedAt = emailVerifiedAt == null ? Instant.now() : emailVerifiedAt;
-        this.emailVerificationTokenHash = null;
+        this.emailVerificationCodeHash = null;
         this.emailVerificationExpiresAt = null;
-        this.registrationSessionTokenHash = null;
-        this.registrationSessionExpiresAt = null;
         this.updatedAt = Instant.now();
     }
 
-    public void prepareEmailVerification(String tokenHash, Instant expiresAt) {
-        this.emailVerificationTokenHash = tokenHash;
+    public void prepareEmailVerification(String codeHash, Instant expiresAt) {
+        this.emailVerificationCodeHash = codeHash;
         this.emailVerificationExpiresAt = expiresAt;
-        this.updatedAt = Instant.now();
-    }
-
-    public void prepareRegistrationSession(String tokenHash, Instant expiresAt) {
-        this.registrationSessionTokenHash = tokenHash;
-        this.registrationSessionExpiresAt = expiresAt;
         this.updatedAt = Instant.now();
     }
 
     public void verifyEmail() {
         this.emailVerified = true;
         this.emailVerifiedAt = Instant.now();
-        this.emailVerificationTokenHash = null;
+        this.emailVerificationCodeHash = null;
         this.emailVerificationExpiresAt = null;
-        this.registrationSessionTokenHash = null;
-        this.registrationSessionExpiresAt = null;
         this.updatedAt = Instant.now();
     }
 
@@ -108,7 +95,7 @@ public class AuthUser {
     public String getRole() { return role; }
     public boolean isActive() { return active; }
     public boolean isEmailVerified() { return emailVerified; }
+    public String getEmailVerificationCodeHash() { return emailVerificationCodeHash; }
     public Instant getEmailVerificationExpiresAt() { return emailVerificationExpiresAt; }
-    public Instant getRegistrationSessionExpiresAt() { return registrationSessionExpiresAt; }
     public Instant getPasswordResetExpiresAt() { return passwordResetExpiresAt; }
 }

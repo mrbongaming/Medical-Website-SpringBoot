@@ -54,7 +54,7 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/api/auth/login", "/api/auth/register", "/api/auth/logout",
-                                "/api/auth/email/**", "/api/auth/password/**",
+                                "/api/auth/password/**",
                                 "/oauth2/**", "/login/oauth2/**", "/error", "/actuator/health").permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(oauth -> oauth.successHandler(oauthSuccessHandler))

@@ -20,36 +20,30 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UserService {
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final Duration EMAIL_VERIFICATION_CODE_EXPIRATION = Duration.ofMinutes(2);
     private final AuthUserRepository users;
     private final PasswordEncoder passwordEncoder;
-    private final Duration emailVerificationExpiration;
-    private final Duration registrationSessionExpiration;
     private final Duration passwordResetExpiration;
 
     public UserService(AuthUserRepository users, PasswordEncoder passwordEncoder,
-            @Value("${app.auth.email-verification-expiration}") Duration emailVerificationExpiration,
-            @Value("${app.auth.registration-session-expiration}") Duration registrationSessionExpiration,
             @Value("${app.auth.password-reset-expiration}") Duration passwordResetExpiration) {
         this.users = users;
         this.passwordEncoder = passwordEncoder;
-        this.emailVerificationExpiration = emailVerificationExpiration;
-        this.registrationSessionExpiration = registrationSessionExpiration;
         this.passwordResetExpiration = passwordResetExpiration;
     }
 
     @Transactional
-    public RegistrationTokens register(String email, String password, String fullName) {
+    public RegistrationVerification register(String email, String password, String fullName) {
         var normalized = email.trim().toLowerCase(Locale.ROOT);
         if (users.findByEmailIgnoreCase(normalized).isPresent()) {
             throw new IllegalArgumentException("Email đã được sử dụng.");
         }
         var user = new AuthUser(UUID.randomUUID().toString(), normalized,
                 passwordEncoder.encode(password), fullName.trim(), "LOCAL", null, null);
-        var verificationToken = newToken();
-        var registrationToken = newToken();
-        user.prepareEmailVerification(hash(verificationToken), Instant.now().plus(emailVerificationExpiration));
-        user.prepareRegistrationSession(hash(registrationToken), Instant.now().plus(registrationSessionExpiration));
-        return new RegistrationTokens(users.save(user), verificationToken, registrationToken);
+        var code = newVerificationCode();
+        user.prepareEmailVerification(passwordEncoder.encode(code),
+                Instant.now().plus(EMAIL_VERIFICATION_CODE_EXPIRATION));
+        return new RegistrationVerification(users.save(user), code);
     }
 
     @Transactional(readOnly = true)
@@ -60,37 +54,46 @@ public class UserService {
         if (user.getPasswordHash() == null || !passwordEncoder.matches(password, user.getPasswordHash())) {
             throw new BadCredentialsException("Email hoặc mật khẩu không đúng.");
         }
-        if (!user.isEmailVerified()) {
-            throw new IllegalArgumentException(
-                    "Email chưa được xác minh. Vui lòng dùng liên kết đã nhận trong phiên đăng ký.");
-        }
         return user;
     }
 
     @Transactional
-    public IssuedActionToken resendEmailVerification(String registrationToken) {
-        var user = users.findByRegistrationSessionTokenHash(hash(registrationToken))
-                .orElseThrow(this::invalidRegistrationSession);
-        if (user.isEmailVerified() || !user.isActive()
-                || expired(user.getRegistrationSessionExpiresAt())) {
-            throw invalidRegistrationSession();
+    public IssuedVerificationCode resendEmailVerification(String userId) {
+        var user = requireUser(userId);
+        if (user.isEmailVerified()) {
+            throw new IllegalArgumentException("Email đã được xác minh.");
         }
-        var token = newToken();
-        user.prepareEmailVerification(hash(token), Instant.now().plus(emailVerificationExpiration));
-        return new IssuedActionToken(users.save(user), token);
+        var code = newVerificationCode();
+        while (user.getEmailVerificationCodeHash() != null
+                && passwordEncoder.matches(code, user.getEmailVerificationCodeHash())) {
+            code = newVerificationCode();
+        }
+        var expiresAt = Instant.now().plus(EMAIL_VERIFICATION_CODE_EXPIRATION);
+        user.prepareEmailVerification(passwordEncoder.encode(code), expiresAt);
+        return new IssuedVerificationCode(users.save(user), code, expiresAt);
     }
 
     @Transactional
-    public AuthUser verifyEmail(String token) {
-        var user = users.findByEmailVerificationTokenHash(hash(token))
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "Link xác minh không hợp lệ hoặc đã được sử dụng."));
+    public AuthUser verifyEmail(String userId, String code) {
+        var user = requireUser(userId);
+        if (user.isEmailVerified()) {
+            throw new IllegalArgumentException("Email đã được xác minh.");
+        }
         if (expired(user.getEmailVerificationExpiresAt())) {
             throw new IllegalArgumentException(
-                    "Link xác minh đã hết hạn. Vui lòng yêu cầu gửi lại email xác minh.");
+                    "Mã xác minh đã hết hạn. Vui lòng yêu cầu gửi mã mới.");
+        }
+        if (user.getEmailVerificationCodeHash() == null
+                || !passwordEncoder.matches(code, user.getEmailVerificationCodeHash())) {
+            throw new IllegalArgumentException("Mã xác minh không đúng.");
         }
         user.verifyEmail();
         return users.save(user);
+    }
+
+    @Transactional(readOnly = true)
+    public AuthUser getById(String userId) {
+        return requireUser(userId);
     }
 
     @Transactional
@@ -136,15 +139,20 @@ public class UserService {
         return expiresAt == null || !expiresAt.isAfter(Instant.now());
     }
 
-    private IllegalArgumentException invalidRegistrationSession() {
-        return new IllegalArgumentException(
-                "Phiên đăng ký không hợp lệ hoặc đã hết hạn. Email xác minh chỉ được gửi trong phiên đăng ký.");
-    }
-
     private String newToken() {
         var bytes = new byte[32];
         SECURE_RANDOM.nextBytes(bytes);
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private String newVerificationCode() {
+        return String.format(Locale.ROOT, "%06d", SECURE_RANDOM.nextInt(1_000_000));
+    }
+
+    private AuthUser requireUser(String userId) {
+        return users.findById(userId)
+                .filter(AuthUser::isActive)
+                .orElseThrow(() -> new IllegalArgumentException("Tài khoản không hợp lệ hoặc đã bị khóa."));
     }
 
     private String hash(String token) {
@@ -160,6 +168,6 @@ public class UserService {
     }
 
     public record IssuedActionToken(AuthUser user, String token) {}
-    public record RegistrationTokens(AuthUser user, String verificationToken,
-            String registrationToken) {}
+    public record IssuedVerificationCode(AuthUser user, String code, Instant expiresAt) {}
+    public record RegistrationVerification(AuthUser user, String code) {}
 }

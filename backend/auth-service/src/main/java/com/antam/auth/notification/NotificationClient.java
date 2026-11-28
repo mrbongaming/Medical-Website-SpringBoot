@@ -26,9 +26,9 @@ public class NotificationClient {
                 Map.of("to", user.getEmail(), "name", user.getFullName()), "chào mừng", user);
     }
 
-    public void sendEmailVerification(AuthUser user, String verificationUrl) {
+    public void sendEmailVerification(AuthUser user, String code) {
         send("/internal/emails/verify-email",
-                Map.of("to", user.getEmail(), "name", user.getFullName(), "url", verificationUrl),
+                Map.of("to", user.getEmail(), "name", user.getFullName(), "code", code),
                 "xác minh", user);
     }
 

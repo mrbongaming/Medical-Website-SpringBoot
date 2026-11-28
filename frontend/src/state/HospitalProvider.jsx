@@ -11,6 +11,7 @@ function frontendUser(user) {
     email: user.email,
     avatarUrl: user.avatarUrl || '',
     provider: user.provider || 'local',
+    emailVerified: Boolean(user.emailVerified),
     role:
       {
         PATIENT: 'patient',
@@ -300,6 +301,13 @@ export default function HospitalProvider({ children }) {
     return response;
   }
 
+  async function refreshUser() {
+    const userView = await authApi.me();
+    const account = { ...backendUser, ...frontendUser(userView) };
+    setBackendUser(account);
+    return account;
+  }
+
   async function logout() {
     if (backendUser) {
       try {
@@ -327,6 +335,7 @@ export default function HospitalProvider({ children }) {
         dispatch,
         login,
         register,
+        refreshUser,
         bookAppointment,
         logout,
         authReady,
