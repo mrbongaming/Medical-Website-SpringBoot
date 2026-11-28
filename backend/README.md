@@ -381,9 +381,9 @@ duyệt dùng cookie `HttpOnly` và cần đặt `credentials: "include"` khi g�
 Đặt khóa API ở `backend/.env`, không đặt trong frontend hoặc biến `VITE_*`:
 
 ```dotenv
-OPENAI_API_KEY=sk-...
-OPENAI_MODEL=gpt-5-mini
-OPENAI_BASE_URL=https://api.openai.com
+GEMINI_API_KEY=...
+GEMINI_MODEL=gemini-3.1-flash-lite
+GEMINI_BASE_URL=https://generativelanguage.googleapis.com
 ```
 
 Khởi động lại `core-service` sau khi đổi cấu hình. Nếu chưa có khóa, chatbot vẫn

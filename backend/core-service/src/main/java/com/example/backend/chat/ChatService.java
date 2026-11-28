@@ -56,7 +56,7 @@ public class ChatService {
             "co xuong khop", List.of("xuong", "khop", "cot song", "dau lung", "dau goi"));
 
     private final ChatSafetyPolicy safety;
-    private final OpenAiResponsesClient openAi;
+    private final GeminiInteractionsClient gemini;
     private final BranchService branches;
     private final SpecialtyService specialties;
     private final DepartmentService departments;
@@ -66,7 +66,7 @@ public class ChatService {
 
     public ChatService(
             ChatSafetyPolicy safety,
-            OpenAiResponsesClient openAi,
+            GeminiInteractionsClient gemini,
             BranchService branches,
             SpecialtyService specialties,
             DepartmentService departments,
@@ -74,7 +74,7 @@ public class ChatService {
             ExamPackageService packages,
             ObjectMapper objectMapper) {
         this.safety = safety;
-        this.openAi = openAi;
+        this.gemini = gemini;
         this.branches = branches;
         this.specialties = specialties;
         this.departments = departments;
@@ -100,10 +100,10 @@ public class ChatService {
         }
 
         var catalog = loadCatalog();
-        var generated = openAi.generate(systemInstructions(catalog), conversation(request));
+        var generated = gemini.generate(systemInstructions(catalog), conversation(request));
         if (generated.isEmpty()) return fallback(question, catalog);
         if (safety.isUnsafeAnswer(generated.get())) return response(REFUSAL, "safety");
-        return response(generated.get(), "openai");
+        return response(generated.get(), "gemini");
     }
 
     private Catalog loadCatalog() {
