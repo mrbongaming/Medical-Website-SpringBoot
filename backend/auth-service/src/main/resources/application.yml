@@ -7,9 +7,17 @@ spring:
     url: ${AUTH_DB_URL:jdbc:mysql://localhost:3306/antam_auth?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}
+  rabbitmq:
+    addresses: ${RABBITMQ_URL:}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
   jpa:
     hibernate.ddl-auto: validate
     open-in-view: false
+    properties:
+      hibernate.dialect: ${HIBERNATE_DIALECT:org.hibernate.dialect.MariaDBDialect}
   security:
     oauth2:
       client:
@@ -33,6 +41,5 @@ app:
     expiration: ${JWT_EXPIRATION:PT168H}
     cookie-secure: ${JWT_COOKIE_SECURE:false}
     cookie-same-site: ${JWT_COOKIE_SAME_SITE:Lax}
-  notification:
-    url: ${NOTIFICATION_SERVICE_URL:http://localhost:8083}
-    internal-key: ${INTERNAL_API_KEY:change-this-internal-key}
+  notification-outbox:
+    poll-interval: ${NOTIFICATION_OUTBOX_POLL_INTERVAL:5000}

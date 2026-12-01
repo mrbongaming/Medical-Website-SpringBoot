@@ -7,6 +7,8 @@ spring:
     url: ${NOTIFICATION_DB_URL:jdbc:mysql://localhost:3306/antam_notification?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}
+  rabbitmq:
+    addresses: ${RABBITMQ_URL:}
   jpa:
     hibernate.ddl-auto: validate
     open-in-view: false

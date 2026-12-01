@@ -1,18 +1,20 @@
 package com.antam.auth.api;
 
-import com.antam.auth.notification.NotificationClient;
+import com.antam.auth.notification.outbox.NotificationOutboxWriter;
 import com.antam.auth.security.OAuthSuccessHandler;
 import com.antam.auth.security.TokenService;
 import com.antam.auth.user.UserService;
 import jakarta.validation.Valid;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Map;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -24,12 +26,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
     private final UserService users;
     private final TokenService tokens;
-    private final NotificationClient notifications;
+    private final NotificationOutboxWriter notifications;
     private final String frontendUrl;
     private final boolean secureCookie;
     private final String cookieSameSite;
 
-    public AuthController(UserService users, TokenService tokens, NotificationClient notifications,
+    public AuthController(UserService users, TokenService tokens, NotificationOutboxWriter notifications,
             @Value("${app.frontend-url}") String frontendUrl,
             @Value("${app.jwt.cookie-secure}") boolean secureCookie,
             @Value("${app.jwt.cookie-same-site}") String cookieSameSite) {
@@ -42,33 +44,45 @@ public class AuthController {
     }
 
     @PostMapping("/register")
+    @Transactional
     public ResponseEntity<RegistrationResponse> register(@Valid @RequestBody RegisterRequest request) {
         var issued = users.register(request.email(), request.password(), request.fullName());
-        notifications.sendEmailVerification(issued.user(), issued.code());
+        notifications.enqueue("EMAIL_VERIFICATION", Map.of(
+                "to", issued.user().getEmail(),
+                "name", issued.user().getFullName(),
+                "code", issued.code()));
         return ResponseEntity.ok(new RegistrationResponse(
                 "Đăng ký thành công. Mã xác minh 6 chữ số đã được gửi tới email và có hiệu lực trong 2 phút."));
     }
 
     @PostMapping("/email/verify")
+    @Transactional
     public MessageResponse verifyEmail(@AuthenticationPrincipal Jwt jwt,
             @Valid @RequestBody VerificationCodeRequest request) {
         var user = users.verifyEmail(jwt.getSubject(), request.code());
-        notifications.sendWelcome(user);
+        notifications.enqueue("WELCOME", Map.of("to", user.getEmail(), "name", user.getFullName()));
         return new MessageResponse("Xác minh email thành công.");
     }
 
     @PostMapping("/email/resend")
+    @Transactional
     public MessageResponse resendVerification(@AuthenticationPrincipal Jwt jwt) {
         var issued = users.resendEmailVerification(jwt.getSubject());
-        notifications.sendEmailVerification(issued.user(), issued.code());
+        notifications.enqueue("EMAIL_VERIFICATION", Map.of(
+                "to", issued.user().getEmail(),
+                "name", issued.user().getFullName(),
+                "code", issued.code()));
         return new MessageResponse("Đã gửi mã xác minh mới. Mã có hiệu lực trong 2 phút.");
     }
 
     @PostMapping("/password/forgot")
+    @Transactional
     public MessageResponse forgotPassword(@Valid @RequestBody EmailRequest request) {
         users.requestPasswordReset(request.email()).ifPresent(issued ->
-                notifications.sendPasswordReset(issued.user(),
-                        actionUrl("/dat-lai-mat-khau", issued.token())));
+                notifications.enqueue("PASSWORD_RESET", Map.of(
+                        "to", issued.user().getEmail(),
+                        "name", issued.user().getFullName(),
+                        "url", actionUrl("/dat-lai-mat-khau", issued.token()))));
         return new MessageResponse(
                 "Nếu email thuộc một tài khoản hợp lệ, hệ thống đã gửi hướng dẫn đặt lại mật khẩu.");
     }

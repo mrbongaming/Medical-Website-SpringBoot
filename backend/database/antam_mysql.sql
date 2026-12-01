@@ -1834,6 +1834,19 @@ CREATE TABLE IF NOT EXISTS auth_users (
     UNIQUE KEY uk_auth_password_reset_token (password_reset_token_hash)
 );
 
+CREATE TABLE IF NOT EXISTS notification_outbox (
+    event_id VARCHAR(36) PRIMARY KEY,
+    event_type VARCHAR(60) NOT NULL,
+    payload JSON NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('PENDING', 'PUBLISHED')),
+    attempts INT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    last_error VARCHAR(1000),
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    published_at TIMESTAMP(6) NULL DEFAULT NULL,
+    INDEX idx_notification_outbox_pending (status, created_at)
+);
+
 -- Upgrade an existing authentication database without deleting accounts.
 -- Existing/demo accounts remain verified; accounts registered after this upgrade
 -- are explicitly created as unverified by auth-service.

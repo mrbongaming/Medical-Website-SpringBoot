@@ -1,0 +1,35 @@
+package com.antam.notification.email;
+
+import org.springframework.stereotype.Service;
+
+@Service
+public class NotificationEmailSender {
+    private final EmailService emails;
+
+    public NotificationEmailSender(EmailService emails) {
+        this.emails = emails;
+    }
+
+    public EmailDelivery welcome(String to, String name) {
+        return emails.send(to, "Chào mừng đến với Bệnh viện An Tâm",
+                "Xin chào " + name + ",\n\nTài khoản của bạn đã được tạo thành công."
+                        + " Bạn có thể đăng nhập để đặt và theo dõi lịch khám.\n\nBệnh viện An Tâm",
+                "WELCOME");
+    }
+
+    public EmailDelivery emailVerification(String to, String name, String code) {
+        return emails.send(to, "Xác minh email tài khoản An Tâm",
+                "Xin chào " + name + ",\n\nMã xác minh email của bạn là:\n\n"
+                        + code + "\n\nMã có hiệu lực trong 2 phút và chỉ dùng được một lần."
+                        + " Nếu bạn không đăng ký tài khoản này, hãy bỏ qua email.\n\nBệnh viện An Tâm",
+                "EMAIL_VERIFICATION");
+    }
+
+    public EmailDelivery passwordReset(String to, String name, String url) {
+        return emails.send(to, "Đặt lại mật khẩu tài khoản An Tâm",
+                "Xin chào " + name + ",\n\nHãy mở liên kết sau để đặt lại mật khẩu:\n"
+                        + url + "\n\nLiên kết có thời hạn và chỉ dùng được một lần."
+                        + " Nếu bạn không yêu cầu đổi mật khẩu, hãy bỏ qua email.\n\nBệnh viện An Tâm",
+                "PASSWORD_RESET");
+    }
+}
