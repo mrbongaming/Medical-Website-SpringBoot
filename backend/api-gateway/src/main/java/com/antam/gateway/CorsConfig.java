@@ -20,7 +20,7 @@ public class CorsConfig implements WebMvcConfigurer {
         registry.addMapping("/**")
                 .allowedOrigins(origins.toArray(String[]::new))
                 .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
-                .allowedHeaders("Authorization", "Content-Type", "Idempotency-Key")
+                .allowedHeaders("Authorization", "Content-Type", "Idempotency-Key", "ngrok-skip-browser-warning")
                 .allowCredentials(true);
     }
 }

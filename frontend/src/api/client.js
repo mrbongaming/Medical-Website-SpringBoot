@@ -52,6 +52,7 @@ async function request(path, options = {}) {
       credentials: 'include',
       ...fetchOptions,
       headers: {
+        'ngrok-skip-browser-warning': 'true',
         ...(fetchOptions.body ? { 'Content-Type': 'application/json' } : {}),
         ...(!skipAuth && !path.startsWith('/api/public/') && accessToken
           ? { Authorization: `Bearer ${accessToken}` }
