@@ -22,6 +22,7 @@ class DatabaseArtifactsTests {
                 "create table doctor_schedule_exceptions",
                 "insert into doctor_availability_rules",
                 "create table payment_attempts",
+                "CREATE TABLE IF NOT EXISTS notification_outbox",
                 "CREATE TABLE IF NOT EXISTS auth_users",
                 "ALTER TABLE user_accounts DROP COLUMN password_hash",
                 "WHEN 'superAdmin' THEN 'SUPER_ADMIN'",

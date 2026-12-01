@@ -1,4 +1,4 @@
-package com.antam.notification.email;
+package com.antam.notification.email.api;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -9,18 +9,22 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.antam.notification.email.NotificationEmailSender;
+import com.antam.notification.email.service.EmailService;
+
 @RestController
 @RequestMapping("/internal/emails")
 public class EmailController {
     private final EmailService emails;
-    public EmailController(EmailService emails) { this.emails = emails; }
+    private final NotificationEmailSender notifications;
+    public EmailController(EmailService emails, NotificationEmailSender notifications) {
+        this.emails = emails;
+        this.notifications = notifications;
+    }
 
     @PostMapping("/welcome")
     public DeliveryResponse welcome(@Valid @RequestBody WelcomeRequest request) {
-        var delivery = emails.send(request.to(), "Chào mừng đến với Bệnh viện An Tâm",
-                "Xin chào " + request.name() + ",\n\nTài khoản của bạn đã được tạo thành công."
-                        + " Bạn có thể đăng nhập để đặt và theo dõi lịch khám.\n\nBệnh viện An Tâm",
-                "WELCOME");
+        var delivery = notifications.welcome(request.to(), request.name());
         return new DeliveryResponse(delivery.getId(), delivery.getStatus());
     }
 
@@ -35,21 +39,13 @@ public class EmailController {
 
     @PostMapping("/verify-email")
     public DeliveryResponse verifyEmail(@Valid @RequestBody VerificationCodeRequest request) {
-        var delivery = emails.send(request.to(), "Xác minh email tài khoản An Tâm",
-                "Xin chào " + request.name() + ",\n\nMã xác minh email của bạn là:\n\n"
-                        + request.code() + "\n\nMã có hiệu lực trong 2 phút và chỉ dùng được một lần."
-                        + " Nếu bạn không đăng ký tài khoản này, hãy bỏ qua email.\n\nBệnh viện An Tâm",
-                "EMAIL_VERIFICATION");
+        var delivery = notifications.emailVerification(request.to(), request.name(), request.code());
         return new DeliveryResponse(delivery.getId(), delivery.getStatus());
     }
 
     @PostMapping("/password-reset")
     public DeliveryResponse passwordReset(@Valid @RequestBody ActionLinkRequest request) {
-        var delivery = emails.send(request.to(), "Đặt lại mật khẩu tài khoản An Tâm",
-                "Xin chào " + request.name() + ",\n\nHãy mở liên kết sau để đặt lại mật khẩu:\n"
-                        + request.url() + "\n\nLiên kết có thời hạn và chỉ dùng được một lần."
-                        + " Nếu bạn không yêu cầu đổi mật khẩu, hãy bỏ qua email.\n\nBệnh viện An Tâm",
-                "PASSWORD_RESET");
+        var delivery = notifications.passwordReset(request.to(), request.name(), request.url());
         return new DeliveryResponse(delivery.getId(), delivery.getStatus());
     }
 

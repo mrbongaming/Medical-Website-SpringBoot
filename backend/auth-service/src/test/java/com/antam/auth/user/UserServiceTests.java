@@ -3,6 +3,12 @@ package com.antam.auth.user;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.antam.auth.api.AuthController;
+import com.antam.auth.api.RegisterRequest;
+import com.antam.auth.notification.entity.NotificationOutboxEvent;
+import com.antam.auth.notification.repository.NotificationOutboxRepository;
+
+import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -14,13 +20,34 @@ import org.springframework.transaction.annotation.Transactional;
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
-        "spring.jpa.hibernate.ddl-auto=create-drop"
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "spring.jpa.properties.hibernate.dialect=org.hibernate.dialect.H2Dialect"
 })
 @Transactional
 class UserServiceTests {
     @Autowired private UserService users;
     @Autowired private AuthUserRepository repository;
     @Autowired private PasswordEncoder passwordEncoder;
+    @Autowired private AuthController authController;
+    @Autowired private NotificationOutboxRepository notificationOutbox;
+
+    @Test
+    void registrationStoresVerificationEmailInOutbox() {
+        var email = "outbox-" + java.util.UUID.randomUUID() + "@example.com";
+
+        authController.register(new RegisterRequest(email, "StrongPassword123", "Outbox User"));
+
+        var event = notificationOutbox.findByStatusForUpdate(
+                        NotificationOutboxEvent.PENDING, PageRequest.of(0, 25)).stream()
+                .filter(row -> "EMAIL_VERIFICATION".equals(row.getEventType()))
+                .findFirst()
+                .orElseThrow();
+        assertThat(event.getStatus()).isEqualTo(NotificationOutboxEvent.PENDING);
+        assertThat(event.getPayload())
+                .containsEntry("to", email)
+                .containsEntry("name", "Outbox User");
+        assertThat(event.getPayload().get("code")).matches("\\d{6}");
+    }
 
     @Test
     void verificationCodeIsSixDigitsStoredHashedAndSingleUse() {

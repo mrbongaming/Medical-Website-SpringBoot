@@ -13,9 +13,16 @@ Spring Data JPA, Spring Email và MySQL/MariaDB của XAMPP.
 | `notification-service` | 8083 | `antam_notification` | Gửi email bằng Spring Email và lưu trạng thái gửi |
 
 Mỗi service nghiệp vụ sở hữu schema riêng trên cùng MySQL XAMPP. JWT được ký tại
-`auth-service` và xác minh tại `core-service`. Khi đăng ký, `auth-service` gọi API
-nội bộ của `notification-service` bằng khóa `X-Internal-Key` để gửi email xác minh,
-đặt lại mật khẩu và chào mừng.
+`auth-service` và xác minh tại `core-service`. `auth-service` ghi yêu cầu email vào
+outbox trong cùng transaction với thao tác tài khoản; relay gửi event qua RabbitMQ
+để `notification-service` xử lý.
+
+Các luồng xác minh email, chào mừng và đặt lại mật khẩu được lưu cùng transaction
+nghiệp vụ trong `antam_auth.notification_outbox`. Relay của `auth-service` định kỳ
+gửi các event `PENDING` lên CloudAMQP; `notification-service` nhận queue
+`antam.notification.email.v1` và gửi email. Cấu hình `RABBITMQ_URL` bằng AMQPS URL
+của CloudAMQP trong `backend/.env`; nếu chưa cấu hình, hai service vẫn chạy nhưng
+relay/consumer không hoạt động.
 
 ## 1. Cấu hình `.env` cho XAMPP
 
@@ -161,8 +168,8 @@ hay Cloudflare. Đây là hai khóa bí mật khác nhau do người triển kha
 
 - `JWT_SECRET` dùng để `auth-service` ký JWT và `core-service` xác minh JWT. Khóa
   phải có ít nhất 32 byte; thay khóa sẽ làm mọi phiên đăng nhập cũ hết hiệu lực.
-- `INTERNAL_API_KEY` xác thực các lời gọi nội bộ, chẳng hạn `auth-service` gọi
-  `notification-service`; không dùng khóa này làm mật khẩu người dùng.
+- `INTERNAL_API_KEY` xác thực các endpoint REST nội bộ còn được cung cấp bởi
+  `notification-service`; luồng auth notification dùng RabbitMQ thay vì khóa này.
 - `JWT_EXPIRATION` là thời hạn JWT theo định dạng ISO-8601 Duration: `PT30M` là
   30 phút, `PT8H` là 8 giờ, `PT24H` là 24 giờ và `P7D` là 7 ngày.
 - `JWT_COOKIE_SECURE` quyết định cookie chỉ được gửi qua HTTPS hay không.
@@ -205,8 +212,7 @@ JWT_COOKIE_SAME_SITE=None
 ```
 
 Sau khi đổi `JWT_SECRET`, khởi động lại ít nhất `auth-service` và `core-service`.
-Sau khi đổi `INTERNAL_API_KEY`, khởi động lại `auth-service` và
-`notification-service`.
+Sau khi đổi `INTERNAL_API_KEY`, khởi động lại `notification-service`.
 
 Frontend đã đọc biến này từ `frontend/.env`; file `.env` của backend không truyền
 biến sang frontend. Tạo file bằng Command Prompt:
@@ -289,7 +295,13 @@ PASSWORD_RESET_EXPIRATION=PT30M
 ```
 
 Mỗi lần gửi được ghi vào bảng `email_deliveries` với trạng thái `PENDING`, `SENT`
-hoặc `FAILED`. Khi đăng ký, hệ thống sinh mã OTP 6 chữ số bằng `SecureRandom`, lưu bản băm
+hoặc `FAILED`. Event xác minh, chào mừng và đặt lại mật khẩu được lưu tại
+`antam_auth.notification_outbox`; relay chỉ đánh dấu event `PUBLISHED` sau khi
+RabbitMQ xác nhận đã nhận. Payload được xóa khỏi outbox sau khi publish thành công.
+Đặt `RABBITMQ_URL` thành AMQPS URL của CloudAMQP trong `backend/.env`; tùy chọn
+`NOTIFICATION_OUTBOX_POLL_INTERVAL` điều chỉnh chu kỳ relay theo mili giây.
+
+Khi đăng ký, hệ thống sinh mã OTP 6 chữ số bằng `SecureRandom`, lưu bản băm
 BCrypt cùng thời điểm hết hạn trong `antam_auth.auth_users`, rồi gửi mã qua email. Mã hết hạn
 sau đúng 2 phút, chỉ dùng được một lần; gửi lại sẽ thay thế và vô hiệu mã trước đó.
 
