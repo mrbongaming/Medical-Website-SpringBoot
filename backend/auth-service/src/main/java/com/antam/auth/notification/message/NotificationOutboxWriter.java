@@ -1,9 +1,12 @@
-package com.antam.auth.notification.outbox;
+package com.antam.auth.notification.message;
 
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.antam.auth.notification.entity.NotificationOutboxEvent;
+import com.antam.auth.notification.repository.NotificationOutboxRepository;
 
 @Service
 public class NotificationOutboxWriter {

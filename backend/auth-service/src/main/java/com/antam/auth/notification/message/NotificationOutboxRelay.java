@@ -1,4 +1,4 @@
-package com.antam.auth.notification.outbox;
+package com.antam.auth.notification.message;
 
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
@@ -19,6 +19,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.antam.auth.notification.NotificationRabbitConfiguration;
+import com.antam.auth.notification.entity.NotificationOutboxEvent;
+import com.antam.auth.notification.repository.NotificationOutboxRepository;
 
 @Service
 @ConditionalOnExpression("'${RABBITMQ_URL:}'.trim().length() > 0")

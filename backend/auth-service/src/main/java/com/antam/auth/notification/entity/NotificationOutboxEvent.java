@@ -1,4 +1,4 @@
-package com.antam.auth.notification.outbox;
+package com.antam.auth.notification.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -1,4 +1,4 @@
-package com.antam.notification.email;
+package com.antam.notification.email.service;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
@@ -6,6 +6,9 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.antam.notification.email.entity.EmailDelivery;
+import com.antam.notification.email.repository.EmailDeliveryRepository;
 
 @Service
 public class EmailService {

@@ -1,4 +1,4 @@
-package com.antam.notification.email;
+package com.antam.notification.email.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

@@ -2,6 +2,9 @@ package com.antam.notification.email;
 
 import org.springframework.stereotype.Service;
 
+import com.antam.notification.email.entity.EmailDelivery;
+import com.antam.notification.email.service.EmailService;
+
 @Service
 public class NotificationEmailSender {
     private final EmailService emails;

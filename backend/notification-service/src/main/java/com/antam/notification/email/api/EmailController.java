@@ -1,4 +1,4 @@
-package com.antam.notification.email;
+package com.antam.notification.email.api;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
@@ -8,6 +8,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
+import com.antam.notification.email.NotificationEmailSender;
+import com.antam.notification.email.service.EmailService;
 
 @RestController
 @RequestMapping("/internal/emails")

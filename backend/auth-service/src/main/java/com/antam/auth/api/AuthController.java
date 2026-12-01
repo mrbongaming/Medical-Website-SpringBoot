@@ -1,6 +1,6 @@
 package com.antam.auth.api;
 
-import com.antam.auth.notification.outbox.NotificationOutboxWriter;
+import com.antam.auth.notification.message.NotificationOutboxWriter;
 import com.antam.auth.security.OAuthSuccessHandler;
 import com.antam.auth.security.TokenService;
 import com.antam.auth.user.UserService;

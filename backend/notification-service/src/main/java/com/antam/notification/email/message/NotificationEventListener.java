@@ -1,6 +1,8 @@
-package com.antam.notification.rabbit;
+package com.antam.notification.email.message;
 
 import com.antam.notification.email.NotificationEmailSender;
+import com.antam.notification.email.NotificationRabbitConfiguration;
+
 import java.util.Map;
 import org.springframework.amqp.AmqpRejectAndDontRequeueException;
 import org.springframework.amqp.core.Message;

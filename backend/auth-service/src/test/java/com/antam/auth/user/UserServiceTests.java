@@ -5,8 +5,9 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.antam.auth.api.AuthController;
 import com.antam.auth.api.RegisterRequest;
-import com.antam.auth.notification.outbox.NotificationOutboxEvent;
-import com.antam.auth.notification.outbox.NotificationOutboxRepository;
+import com.antam.auth.notification.entity.NotificationOutboxEvent;
+import com.antam.auth.notification.repository.NotificationOutboxRepository;
+
 import org.springframework.data.domain.PageRequest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
