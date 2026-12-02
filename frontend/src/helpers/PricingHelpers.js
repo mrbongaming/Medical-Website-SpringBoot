@@ -173,19 +173,20 @@ export function financialBalance(db, appointment) {
     (sum, r) => sum + (r.kind === 'refund' ? -r.amount : r.amount),
     0,
   );
-  const paid =
-    db.payments
-      .filter((p) => p.appointmentId === appointment.id)
-      .reduce((n, p) => n + p.amount, 0) + delta;
   const collected = db.payments
     .filter((payment) => payment.appointmentId === appointment.id)
     .reduce((sum, payment) => sum + payment.amount, 0);
+  const confirmedPrepayment =
+    appointment.source === 'backend' && appointment.paymentStatus === 'paid'
+      ? Number(appointment.prepaymentAmount || 0)
+      : 0;
+  const paid = Math.max(collected, confirmedPrepayment) + delta;
   const patientDue =
     price.patientDue === null
       ? null
       : appointment.billing?.settledAt
         ? 0
-        : Math.max(0, price.patientDue - collected);
+        : Math.max(0, price.patientDue - Math.max(collected, confirmedPrepayment));
   return {
     price,
     adjustments,

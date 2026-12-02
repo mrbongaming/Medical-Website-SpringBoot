@@ -23,13 +23,13 @@ public class AppointmentQueryService {
     }
 
     public List<AppointmentResponse> forUser(String userId, String role) {
-        if ("PATIENT".equals(role)) {
-            return responses(repository.findAllByBookedByIdOrderByAppointmentDateDescAppointmentTimeDesc(userId));
-        }
-
         var account = userAccounts.findById(userId)
                 .filter(UserAccount::isActive)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Tài khoản không hợp lệ."));
+        if ("PATIENT".equals(role)) {
+            requireRole(account, "patient");
+            return responses(repository.findAllByBookedByIdOrderByAppointmentDateDescAppointmentTimeDesc(userId));
+        }
         var appointments = switch (role) {
             case "STAFF" -> repository.findAllForBranch(requireBranch(account, "staff"));
             case "BRANCH_ADMIN" -> repository.findAllForBranch(requireBranch(account, "branchAdmin"));

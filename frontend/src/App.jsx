@@ -132,6 +132,7 @@ const router = createBrowserRouter(
       <Route element={<RequireRole roles={['staff']} />}>
         <Route path="nhan-vien" element={<StaffLayout />}>
           <Route index element={<AppointmentsPage />} />
+          <Route path="dat-lich" element={<BookingPage />} />
           <Route path="cap-thuoc" element={<DispensingPage />} />
           <Route path="tai-khoan" element={<ProfilePage />} />
           <Route path="*" element={<NotFound />} />

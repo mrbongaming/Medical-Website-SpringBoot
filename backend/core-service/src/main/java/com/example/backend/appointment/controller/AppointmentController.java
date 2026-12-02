@@ -6,6 +6,7 @@ import com.example.backend.appointment.dto.CreateAppointmentRequest;
 import com.example.backend.appointment.service.AppointmentBookingService;
 import com.example.backend.appointment.service.AppointmentQueryService;
 import com.example.backend.appointment.service.AppointmentReviewService;
+import com.example.backend.user.repository.UserAccountRepository;
 import jakarta.validation.Valid;
 import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -16,8 +17,11 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/appointments")
@@ -25,15 +29,31 @@ public class AppointmentController {
     private final AppointmentQueryService service;
     private final AppointmentBookingService booking;
     private final AppointmentReviewService reviews;
+    private final UserAccountRepository users;
 
     public AppointmentController(
             AppointmentQueryService service,
             AppointmentBookingService booking,
-            AppointmentReviewService reviews) {
+            AppointmentReviewService reviews, UserAccountRepository users) {
         this.service = service;
         this.booking = booking;
         this.reviews = reviews;
+        this.users = users;
     }
+
+    @GetMapping("/patients/lookup")
+    public PatientLookup patientByPhone(@RequestParam String phone, @AuthenticationPrincipal Jwt jwt) {
+        var staff = users.findById(jwt.getSubject())
+                .filter(user -> user.isActive() && "STAFF".equals(jwt.getClaimAsString("role"))
+                        && "staff".equals(user.getRole()) && user.getBranch() != null)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        if (!phone.matches("0[0-9]{9}")) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        var patient = users.findByPhoneAndRoleAndActiveTrue(phone, "patient")
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Chưa có tài khoản bệnh nhân với số điện thoại này."));
+        return new PatientLookup(patient.getId(), patient.getName(), patient.getPhone(), staff.getBranch().getId());
+    }
+
+    public record PatientLookup(String id, String name, String phone, String branchId) {}
 
     @GetMapping
     public List<AppointmentResponse> currentUserAppointments(
@@ -55,4 +75,13 @@ public class AppointmentController {
         reviews.review(appointmentId, request, jwt);
         return ResponseEntity.noContent().build();
     }
+
+    @PatchMapping("/{appointmentId}/cancel")
+    public ResponseEntity<Void> cancel(@PathVariable String appointmentId,
+            @RequestBody CancelRequest request, @AuthenticationPrincipal Jwt jwt) {
+        reviews.cancel(appointmentId, request.reason(), jwt);
+        return ResponseEntity.noContent().build();
+    }
+
+    public record CancelRequest(String reason) {}
 }

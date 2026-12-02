@@ -36,6 +36,7 @@ export function getStaffNavigation(role) {
     : receptionist
       ? [
           ['', 'Duyệt & tiếp nhận', FiCalendar],
+          ['/dat-lich', 'Đặt lịch hộ khách', FiCalendar],
           ['/cap-thuoc', 'Cấp thuốc', FiPackage],
           ['/tai-khoan', 'Hồ sơ cá nhân', FiActivity],
         ]

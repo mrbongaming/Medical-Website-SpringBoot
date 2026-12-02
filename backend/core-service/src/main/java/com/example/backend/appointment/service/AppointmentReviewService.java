@@ -54,6 +54,11 @@ public class AppointmentReviewService {
         String status = request.status().trim();
         OffsetDateTime reviewedAt = OffsetDateTime.now(ZoneOffset.UTC);
         if ("confirmed".equals(status)) {
+            var scheduledTime = appointment.getAppointmentTime() == null
+                    ? LocalTime.MAX : appointment.getAppointmentTime();
+            if (!LocalDateTime.of(appointment.getAppointmentDate(), scheduledTime)
+                    .isAfter(LocalDateTime.now(BUSINESS_ZONE)))
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Đã quá giờ xác nhận lịch.");
             LocalTime time = "facility".equals(appointment.getBookingMode())
                     ? validateFacilityTime(appointment, request.time())
                     : null;
@@ -67,6 +72,32 @@ public class AppointmentReviewService {
         } else {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Trạng thái duyệt không hợp lệ.");
         }
+    }
+
+    @Transactional
+    public void cancel(String appointmentId, String reason, Jwt jwt) {
+        var account = userAccounts.findById(jwt.getSubject())
+                .filter(UserAccount::isActive)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        var appointment = appointments.findByIdForUpdate(appointmentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        String role = jwt.getClaimAsString("role");
+        if ("PATIENT".equals(role)) {
+            if (!"patient".equals(account.getRole()) ||
+                    !appointment.getBookedBy().getId().equals(account.getId()))
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        } else {
+            requireReviewerRole(account, role);
+            requireBranchAccess(account, role, appointment);
+        }
+        if (!java.util.Set.of("awaiting_payment", "pending", "confirmed").contains(appointment.getStatus()))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Lịch này không thể hủy.");
+        var appointmentTime = appointment.getAppointmentTime() == null
+                ? LocalTime.MAX : appointment.getAppointmentTime();
+        if (!LocalDateTime.of(appointment.getAppointmentDate(), appointmentTime)
+                .isAfter(LocalDateTime.now(BUSINESS_ZONE)))
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Đã quá giờ hủy lịch.");
+        appointment.cancel(reason == null ? "" : reason.trim());
     }
 
     private LocalTime validateFacilityTime(Appointment appointment, LocalTime time) {

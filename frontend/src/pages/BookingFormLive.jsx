@@ -9,7 +9,8 @@ function dateAfter(days) {
 }
 
 export function BookingFormLive() {
-  const { db, user, bookAppointment } = useHospital();
+  const { db, user, bookAppointment, lookupPatient } = useHospital();
+  const staffBooking = user?.role === 'staff';
   const [bookingWindow] = useState(() => ({ min: dateAfter(1), max: dateAfter(119) }));
   const [params] = useSearchParams();
   const [branchId, setBranchId] = useState(params.get('branchId') || '');
@@ -27,11 +28,14 @@ export function BookingFormLive() {
   const [error, setError] = useState('');
   const [result, setResult] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [matchedPatient, setMatchedPatient] = useState(null);
+  const [searchingPatient, setSearchingPatient] = useState(false);
 
   const selectedDoctor = db.doctors.find((row) => row.id === doctorId);
   const selectedPackage = db.packages.find((row) => row.id === packageId);
-  const effectiveBranchId =
-    branchId || selectedDoctor?.branchId || selectedPackage?.branchIds?.[0] || '';
+  const effectiveBranchId = staffBooking
+    ? user.branchId || ''
+    : branchId || selectedDoctor?.branchId || selectedPackage?.branchIds?.[0] || '';
   const packages = db.packages.filter(
     (row) => row.active && row.branchIds?.includes(effectiveBranchId),
   );
@@ -46,11 +50,40 @@ export function BookingFormLive() {
   const slots = days.find((row) => row.date === date)?.times || [];
   const price = selectedPackage?.price || selectedDoctor?.price || 0;
 
-  const bookingName = recipientType === 'self' ? patientName || user?.name || '' : patientName;
-  const bookingPhone = recipientType === 'self' ? phone || user?.phone || '' : phone;
-  const bookingBirthDate =
-    recipientType === 'self' ? birthDate || user?.birthDate || '' : birthDate;
-  const bookingAddress = recipientType === 'self' ? address || user?.address || '' : address;
+  const bookingName = staffBooking
+    ? matchedPatient?.name || ''
+    : recipientType === 'self'
+      ? patientName || user?.name || ''
+      : patientName;
+  const bookingPhone = staffBooking
+    ? phone
+    : recipientType === 'self'
+      ? phone || user?.phone || ''
+      : phone;
+  const bookingBirthDate = staffBooking
+    ? birthDate
+    : recipientType === 'self'
+      ? birthDate || user?.birthDate || ''
+      : birthDate;
+  const bookingAddress = staffBooking
+    ? address
+    : recipientType === 'self'
+      ? address || user?.address || ''
+      : address;
+
+  async function searchPatient() {
+    setError('');
+    setMatchedPatient(null);
+    setSearchingPatient(true);
+    try {
+      const match = await lookupPatient(phone);
+      setMatchedPatient(match);
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setSearchingPatient(false);
+    }
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -59,8 +92,12 @@ export function BookingFormLive() {
       setError('Vui lòng đăng nhập trước khi đặt lịch.');
       return;
     }
-    if (user.role !== 'patient') {
-      setError('Chỉ tài khoản bệnh nhân được đặt lịch.');
+    if (user.role !== 'patient' && !staffBooking) {
+      setError('Tài khoản này không có quyền đặt lịch.');
+      return;
+    }
+    if (staffBooking && !matchedPatient) {
+      setError('Hãy tìm tài khoản bệnh nhân bằng số điện thoại trước khi đặt lịch.');
       return;
     }
     if (!selectedPackage && !selectedDoctor) {
@@ -87,6 +124,7 @@ export function BookingFormLive() {
         patientBirthDate: bookingBirthDate || null,
         patientAddress: bookingAddress || null,
         notes,
+        ...(staffBooking ? { patientId: matchedPatient.id } : {}),
       });
       setResult(id);
     } catch (caught) {
@@ -101,20 +139,31 @@ export function BookingFormLive() {
       <section className="mx-auto my-12 max-w-2xl rounded-2xl border border-emerald-200 bg-emerald-50 p-8 text-center">
         <h1 className="text-2xl font-bold">Đã giữ lịch khám</h1>
         <p className="mt-3">
-          Mã lịch: <strong>{result}</strong>. Vui lòng thanh toán trong 15 phút để xác nhận.
+          Mã lịch: <strong>{result}</strong>.{' '}
+          {staffBooking
+            ? 'Khách cần đăng nhập tài khoản của mình và thanh toán trong 15 phút để xác nhận.'
+            : 'Vui lòng thanh toán trong 15 phút để xác nhận.'}
         </p>
         <Link
           className="mt-5 inline-block rounded-lg bg-sky-700 px-5 py-3 font-semibold text-white"
-          to="/lich-hen"
+          to={staffBooking ? '/nhan-vien' : '/lich-hen'}
         >
-          Xem lịch hẹn và thanh toán
+          {staffBooking ? 'Về danh sách tiếp nhận' : 'Xem lịch hẹn và thanh toán'}
         </Link>
       </section>
     );
 
   return (
-    <section className="mx-auto my-10 max-w-3xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-      <h1 className="text-2xl font-bold text-brand-900">Đặt lịch khám trực tuyến</h1>
+    <section className="mx-auto my-6 max-w-3xl rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:my-10 sm:p-6">
+      <h1 className="text-2xl font-bold text-brand-900">
+        {staffBooking ? 'Đặt lịch hộ khách' : 'Đặt lịch khám trực tuyến'}
+      </h1>
+      {staffBooking && (
+        <p className="mt-2 text-sm text-slate-600">
+          Tìm khách bằng số điện thoại đã đăng ký. Lịch sẽ thuộc tài khoản khách và chỉ có thể đặt
+          tại cơ sở của bạn.
+        </p>
+      )}
       {!user && (
         <p className="my-4 rounded-lg bg-amber-50 p-4">
           Vui lòng{' '}
@@ -127,8 +176,8 @@ export function BookingFormLive() {
           trước khi đặt lịch.
         </p>
       )}
-      {user && user.role !== 'patient' && (
-        <p className="my-4 rounded-lg bg-amber-50 p-4">Chỉ tài khoản bệnh nhân được đặt lịch.</p>
+      {user && !['patient', 'staff'].includes(user.role) && (
+        <p className="my-4 rounded-lg bg-amber-50 p-4">Tài khoản này không có quyền đặt lịch.</p>
       )}
       <form onSubmit={submit} className="mt-6 grid gap-4">
         <label className="grid gap-1 font-semibold">
@@ -147,7 +196,7 @@ export function BookingFormLive() {
           >
             <option value="">Chọn cơ sở</option>
             {db.branches
-              .filter((row) => row.active)
+              .filter((row) => row.active && (!staffBooking || row.id === user.branchId))
               .map((row) => (
                 <option key={row.id} value={row.id}>
                   {row.name}
@@ -246,24 +295,26 @@ export function BookingFormLive() {
         <p className="rounded-lg bg-sky-50 p-3">
           Chi phí dự kiến: <strong>{Number(price).toLocaleString('vi-VN')} ₫</strong>
         </p>
-        <label className="grid gap-1 font-semibold">
-          Đặt cho
-          <select
-            value={recipientType}
-            onChange={(e) => {
-              setRecipientType(e.target.value);
-              setPatientName('');
-              setPhone('');
-              setBirthDate('');
-              setAddress('');
-            }}
-            className="rounded-lg border p-3"
-          >
-            <option value="self">Bản thân</option>
-            <option value="relative">Người thân</option>
-          </select>
-        </label>
-        {recipientType === 'relative' && (
+        {!staffBooking && (
+          <label className="grid gap-1 font-semibold">
+            Đặt cho
+            <select
+              value={recipientType}
+              onChange={(e) => {
+                setRecipientType(e.target.value);
+                setPatientName('');
+                setPhone('');
+                setBirthDate('');
+                setAddress('');
+              }}
+              className="rounded-lg border p-3"
+            >
+              <option value="self">Bản thân</option>
+              <option value="relative">Người thân</option>
+            </select>
+          </label>
+        )}
+        {!staffBooking && recipientType === 'relative' && (
           <label className="grid gap-1 font-semibold">
             Quan hệ
             <input
@@ -274,26 +325,61 @@ export function BookingFormLive() {
             />
           </label>
         )}
-        <label className="grid gap-1 font-semibold">
-          Họ tên người khám
-          <input
-            required
-            value={bookingName}
-            onChange={(e) => setPatientName(e.target.value)}
-            className="rounded-lg border p-3"
-          />
-        </label>
-        <label className="grid gap-1 font-semibold">
-          Số điện thoại
-          <input
-            required
-            pattern="0[0-9]{9}"
-            type="tel"
-            value={bookingPhone}
-            onChange={(e) => setPhone(e.target.value)}
-            className="rounded-lg border p-3"
-          />
-        </label>
+        {staffBooking && (
+          <div className="grid gap-2 rounded-xl border border-sky-100 bg-sky-50 p-3 sm:grid-cols-[1fr_auto] sm:items-end">
+            <label className="grid gap-1 font-semibold">
+              Số điện thoại tài khoản khách
+              <input
+                required
+                pattern="0[0-9]{9}"
+                type="tel"
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setMatchedPatient(null);
+                }}
+                className="rounded-lg border border-slate-300 bg-white p-3"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={searchingPatient || !/^0\d{9}$/.test(phone)}
+              onClick={searchPatient}
+              className="min-h-12 rounded-lg bg-sky-700 px-4 font-semibold text-white disabled:opacity-50"
+            >
+              {searchingPatient ? 'Đang tìm…' : 'Tìm khách'}
+            </button>
+            {matchedPatient && (
+              <p className="text-sm font-semibold text-emerald-800 sm:col-span-2">
+                Đã chọn: {matchedPatient.name}
+              </p>
+            )}
+          </div>
+        )}
+        {!staffBooking && (
+          <label className="grid gap-1 font-semibold">
+            Họ tên người khám
+            <input
+              required
+              value={bookingName}
+              onChange={(e) => setPatientName(e.target.value)}
+              className="rounded-lg border p-3"
+            />
+          </label>
+        )}
+        {!staffBooking && (
+          <label className="grid gap-1 font-semibold">
+            Số điện thoại
+            <input
+              required
+              pattern="0[0-9]{9}"
+              type="tel"
+              value={bookingPhone}
+              onChange={(e) => setPhone(e.target.value)}
+              className="rounded-lg border p-3"
+            />
+          </label>
+        )}
         <label className="grid gap-1 font-semibold">
           Ngày sinh {recipientType === 'relative' ? '' : '(tùy chọn)'}
           <input
@@ -327,10 +413,18 @@ export function BookingFormLive() {
           </p>
         )}
         <button
-          disabled={submitting || user?.role !== 'patient'}
+          disabled={
+            submitting ||
+            !['patient', 'staff'].includes(user?.role) ||
+            (staffBooking && !matchedPatient)
+          }
           className="rounded-lg bg-sky-700 px-5 py-3 font-semibold text-white disabled:opacity-50"
         >
-          {submitting ? 'Đang đặt lịch…' : 'Giữ lịch và tiếp tục thanh toán'}
+          {submitting
+            ? 'Đang đặt lịch…'
+            : staffBooking
+              ? 'Giữ lịch cho khách'
+              : 'Giữ lịch và tiếp tục thanh toán'}
         </button>
       </form>
     </section>

@@ -39,4 +39,17 @@ class AppointmentQueryServiceTests {
         verify(appointments).findAllForBranch("branch-1");
         verify(appointments, never()).findAllByBookedByIdOrderByAppointmentDateDescAppointmentTimeDesc("staff-1");
     }
+
+    @Test
+    void patientRoleFromTokenMustMatchTheAccount() {
+        var staff = mock(UserAccount.class);
+        when(userAccounts.findById("staff-1")).thenReturn(Optional.of(staff));
+        when(staff.isActive()).thenReturn(true);
+        when(staff.getRole()).thenReturn("staff");
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                new AppointmentQueryService(appointments, userAccounts).forUser("staff-1", "PATIENT"))
+                .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
+        verify(appointments, never()).findAllByBookedByIdOrderByAppointmentDateDescAppointmentTimeDesc("staff-1");
+    }
 }

@@ -18,4 +18,5 @@ public record CreateAppointmentRequest(
         @NotBlank String phone,
         LocalDate patientBirthDate,
         String patientAddress,
-        String notes) {}
+        String notes,
+        String patientId) {}

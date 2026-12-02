@@ -64,8 +64,9 @@ export function PaymentResultPage() {
     switch (status) {
       case 'paid':
         return {
-          title: 'Thanh toán thành công',
-          message: 'Hệ thống đã xác minh giao dịch và cập nhật lịch hẹn của bạn.',
+          title: 'Thanh toán VNPay thành công',
+          message:
+            'Hệ thống đã nhận xác nhận từ VNPay và cập nhật lịch hẹn. Bạn có thể xem bước tiếp theo trong danh sách lịch hẹn.',
         };
       case 'failed':
         return {

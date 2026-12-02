@@ -204,7 +204,7 @@ JWT_COOKIE_SAME_SITE=Lax
 INTERNAL_API_KEY=<chuỗi ngẫu nhiên thứ hai>
 ```
 
-Khi frontend ở Vercel và backend được công khai bằng HTTPS Cloudflare Tunnel, dùng:
+Khi frontend ở Vercel và backend được công khai bằng HTTPS ngrok tunnel, dùng:
 
 ```dotenv
 JWT_COOKIE_SECURE=true
@@ -218,7 +218,7 @@ Frontend đã đọc biến này từ `frontend/.env`; file `.env` của backend
 biến sang frontend. Tạo file bằng Command Prompt:
 
 ```bat
-cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\frontend
+cd /d C:\Users\Admin\Desktop\practic\springboot\frontend
 copy .env.example .env
 ```
 
@@ -265,11 +265,11 @@ Callback URL local cần khai báo trong Google Cloud Console và `backend/.env`
 GOOGLE_REDIRECT_URI=http://localhost:8081/login/oauth2/code/google
 ```
 
-Khi frontend chạy trên Vercel và backend qua Cloudflare Tunnel, thay bằng URL HTTPS
+Khi frontend chạy trên Vercel và backend qua ngrok tunnel, thay bằng URL HTTPS
 đang hoạt động rồi đăng ký chính xác cùng URI trong Google Cloud Console:
 
 ```dotenv
-GOOGLE_REDIRECT_URI=https://ten-tunnel.trycloudflare.com/login/oauth2/code/google
+GOOGLE_REDIRECT_URI=https://<your-ngrok-domain>.ngrok-free.app/login/oauth2/code/google
 ```
 
 Frontend bắt đầu đăng nhập Google bằng URL:
@@ -329,24 +329,33 @@ mvnw.cmd -pl core-service spring-boot:run
 mvnw.cmd -pl api-gateway spring-boot:run
 ```
 
-### Mở API Gateway bằng Cloudflare Quick Tunnel
+### Mở API Gateway bằng ngrok
 
 Khi frontend cần gọi backend qua Internet, giữ `api-gateway` chạy ở cổng `8080`,
 sau đó mở thêm một cửa sổ Command Prompt và chạy:
 
 ```bat
-cloudflared tunnel --url http://localhost:8080
+ngrok http 8080
 ```
 
-Giữ cửa sổ này mở trong suốt thời gian sử dụng. `cloudflared` sẽ in ra một URL tạm
-có dạng `https://...trycloudflare.com`. Sao chép URL đó vào `frontend/.env`:
+Giữ cửa sổ này mở trong suốt thời gian sử dụng. ngrok sẽ in ra HTTPS forwarding URL.
+Sao chép URL đó vào `frontend/.env`:
 
 ```dotenv
-VITE_API_BASE_URL=https://...trycloudflare.com
+VITE_API_BASE_URL=https://<your-ngrok-domain>.ngrok-free.app
 ```
 
-Sau khi sửa `frontend/.env`, khởi động lại Vite. Quick Tunnel tạo URL mới sau mỗi
-lần chạy lại `cloudflared`, vì vậy cũng phải cập nhật lại `VITE_API_BASE_URL`.
+Sau khi sửa `frontend/.env`, khởi động lại Vite. Nếu URL ngrok thay đổi khi mở lại tunnel,
+cập nhật `VITE_API_BASE_URL` và origin được phép trong cấu hình CORS của gateway.
+Để VNPay sandbox gọi IPN qua gateway, đặt trong `backend/.env`:
+
+```dotenv
+VNPAY_IPN_URL=https://<your-ngrok-domain>.ngrok-free.app/api/public/payments/vnpay/ipn
+VNPAY_RETURN_URL=https://<your-frontend-domain>/thanh-toan/vnpay/ket-qua
+```
+
+Khởi động lại `core-service` sau khi đổi các URL này. Khai báo chính xác return URL
+với cấu hình VNPay sandbox nếu tài khoản sandbox yêu cầu.
 
 Không chạy `mvnw.cmd spring-boot:run` trực tiếp trên POM gốc vì POM gốc chỉ là
 reactor (`packaging=pom`), không có class `main`. Frontend chỉ gọi gateway cổng 8080.

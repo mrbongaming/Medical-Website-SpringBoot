@@ -156,6 +156,8 @@ export const publicApi = {
 
 export const appointmentApi = {
   currentUser: () => request('/api/appointments'),
+  lookupPatient: (phone) =>
+    request(`/api/appointments/patients/lookup?phone=${encodeURIComponent(phone)}`),
   create: (payload) =>
     request('/api/appointments', {
       method: 'POST',
@@ -165,6 +167,11 @@ export const appointmentApi = {
     request(`/api/appointments/${encodeURIComponent(id)}/review`, {
       method: 'PATCH',
       body: JSON.stringify(payload),
+    }),
+  cancel: (id, reason) =>
+    request(`/api/appointments/${encodeURIComponent(id)}/cancel`, {
+      method: 'PATCH',
+      body: JSON.stringify({ reason }),
     }),
 };
 
@@ -186,6 +193,7 @@ export const profileApi = {
 };
 
 export const paymentApi = {
+  reportReceipts: () => request('/api/reports/payments'),
   createVnpay: (appointmentId) =>
     request('/api/payments/vnpay/create', {
       method: 'POST',

@@ -4,6 +4,7 @@ import com.example.backend.appointment.dto.CreateAppointmentRequest;
 import com.example.backend.payment.PaymentAttempt;
 import com.example.backend.schedule.DoctorAvailabilityService;
 import com.example.backend.user.ProfileController;
+import com.example.backend.user.repository.UserAccountRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -22,17 +23,38 @@ public class AppointmentBookingService {
     private final JdbcTemplate jdbc;
     private final DoctorAvailabilityService availability;
     private final ProfileController profiles;
+    private final UserAccountRepository users;
 
     public AppointmentBookingService(JdbcTemplate jdbc, DoctorAvailabilityService availability,
-            ProfileController profiles) {
+            ProfileController profiles, UserAccountRepository users) {
         this.jdbc = jdbc;
         this.availability = availability;
         this.profiles = profiles;
+        this.users = users;
     }
 
     @Transactional
     public String book(CreateAppointmentRequest request, Jwt jwt) {
-        if (!"PATIENT".equals(jwt.getClaimAsString("role"))) bad("Chỉ tài khoản bệnh nhân được đặt lịch.");
+        String role = jwt.getClaimAsString("role");
+        boolean staffBooking = "STAFF".equals(role);
+        if (!staffBooking && !"PATIENT".equals(role)) bad("Không có quyền đặt lịch.");
+        String patientId = jwt.getSubject();
+        if (staffBooking) {
+            var staff = users.findById(jwt.getSubject())
+                    .filter(user -> user.isActive() && "staff".equals(user.getRole()) && user.getBranch() != null)
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Nhân viên chưa được gán cơ sở."));
+            if (!staff.getBranch().getId().equals(request.branchId()))
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Chỉ được đặt lịch tại cơ sở của mình.");
+            var account = users.findById(request.patientId() == null ? "" : request.patientId())
+                    .filter(user -> user.isActive() && "patient".equals(user.getRole()))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Không tìm thấy tài khoản bệnh nhân."));
+            if (!request.phone().equals(account.getPhone())) bad("Số điện thoại không khớp tài khoản bệnh nhân.");
+            if (!"self".equals(request.recipientType()) || !request.patientName().equals(account.getName()))
+                bad("Thông tin người khám không khớp tài khoản bệnh nhân.");
+            patientId = account.getId();
+        } else if (request.patientId() != null && !request.patientId().isBlank()) {
+            bad("Bệnh nhân không thể đặt thay tài khoản khác.");
+        }
         var today = LocalDate.now(ZONE);
         if (!request.date().isAfter(today) || request.date().isAfter(today.plusDays(119)))
             bad("Ngày khám phải nằm trong 119 ngày tới.");
@@ -99,10 +121,10 @@ public class AppointmentBookingService {
             mode = "facility";
         }
         if (price == null || price.signum() <= 0) bad("Giá dịch vụ không hợp lệ.");
-        profiles.ensureAccount(jwt);
-        if (!relative) jdbc.update("update user_accounts set phone = coalesce(phone, ?), "
+        if (!staffBooking) profiles.ensureAccount(jwt);
+        if (!staffBooking && !relative) jdbc.update("update user_accounts set phone = coalesce(phone, ?), "
                 + "birth_date = coalesce(birth_date, ?), address = coalesce(address, ?) where id = ?",
-                request.phone(), request.patientBirthDate(), request.patientAddress(), jwt.getSubject());
+                request.phone(), request.patientBirthDate(), request.patientAddress(), patientId);
         var id = "AT-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase();
         try {
             jdbc.update("insert into appointments (id, booked_by_user_id, branch_id, doctor_id, department_id, "
@@ -110,7 +132,7 @@ public class AppointmentBookingService {
                     + "service_name, quoted_price, payment_status, prepayment_amount, slot_hold_expires_at, "
                     + "duration_minutes, notes, created_at, version) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
                     + "'awaiting_payment', ?, ?, 'pending', ?, date_add(utc_timestamp(6), interval 15 minute), "
-                    + "30, ?, utc_timestamp(6), 0)", id, jwt.getSubject(), request.branchId(), doctorId,
+                    + "30, ?, utc_timestamp(6), 0)", id, patientId, request.branchId(), doctorId,
                     department.getFirst(), request.specialtyId(), packageId, mode, request.date(), request.time(),
                     serviceName, price, price, request.notes());
         } catch (DataIntegrityViolationException conflict) {

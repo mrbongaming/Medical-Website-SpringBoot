@@ -97,6 +97,19 @@ class AppointmentReviewServiceTests {
                 .hasMessageContaining("đã thanh toán");
     }
 
+    @Test
+    void staffCanCancelFutureAppointmentAtAssignedBranch() {
+        var appointment = pendingAppointment();
+        when(appointment.getAppointmentDate())
+                .thenReturn(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(2));
+        when(appointment.getAppointmentTime()).thenReturn(LocalTime.of(9, 0));
+        when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
+
+        service.cancel("appointment-1", "  Khách đổi lịch  ", jwt);
+
+        verify(appointment).cancel("Khách đổi lịch");
+    }
+
     private Appointment pendingFacilityAppointment() {
         var appointment = pendingAppointment();
         var patient = mock(UserAccount.class);
@@ -118,7 +131,7 @@ class AppointmentReviewServiceTests {
         var appointment = mock(Appointment.class);
         var appointmentBranch = mock(Branch.class);
         when(appointment.getStatus()).thenReturn("pending");
-        when(appointment.getPaymentStatus()).thenReturn("paid");
+        org.mockito.Mockito.lenient().when(appointment.getPaymentStatus()).thenReturn("paid");
         when(appointment.getBranch()).thenReturn(appointmentBranch);
         when(appointmentBranch.getId()).thenReturn("branch-1");
         return appointment;

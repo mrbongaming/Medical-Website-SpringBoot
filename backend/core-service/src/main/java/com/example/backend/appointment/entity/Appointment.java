@@ -94,6 +94,12 @@ public class Appointment {
         this.reviewedAt = reviewedAt;
     }
 
+    public void cancel(String reason) {
+        this.status = "cancelled";
+        this.reason = reason;
+        this.paymentStatus = "paid".equals(paymentStatus) ? "refund_pending" : "expired";
+    }
+
     public void expireBookingPayment() {
         if (!"awaiting_payment".equals(status) || !"pending".equals(paymentStatus)) return;
         this.paymentStatus = "expired";

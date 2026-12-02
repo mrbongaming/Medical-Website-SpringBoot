@@ -1,5 +1,5 @@
 import { BillingPanel } from '../components/BillingPanel';
-import { financialBalance } from '../helpers/PricingHelpers';
+import { appointmentPrice, financialBalance } from '../helpers/PricingHelpers';
 import { insuranceStatuses } from '../helpers/InsuranceHelpers';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -18,6 +18,7 @@ import { PageTitle } from '../components/PageTitle';
 import { Select } from '../components/Select';
 import { Table } from '../components/Table';
 import { Pagination } from '../components/Pagination';
+import { PriceBreakdown } from '../components/PriceBreakdown';
 import { usePagination } from '../hooks/usePagination';
 import { formatDate, name, recordBase } from '../helpers/ClinicalHelpers';
 import { getFilteredAppointments } from '../helpers/AppointmentHelpers';
@@ -29,7 +30,7 @@ export function AppointmentsPage() {
   const doctor = user.role === 'doctor';
   const receptionist = user.role === 'staff' || isAdmin(user);
   const [period, setPeriod] = useState('upcoming');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(user.role === 'staff' ? 'pending' : '');
   const [date, setDate] = useState(doctor ? dateKey() : '');
   const [branchId, setBranchId] = useState('');
   const [query, setQuery] = useState('');
@@ -37,8 +38,26 @@ export function AppointmentsPage() {
   const [success, setSuccess] = useState('');
   const [action, setAction] = useState(null);
   const [billingId, setBillingId] = useState('');
+  const [pricingId, setPricingId] = useState('');
   const [payingId, setPayingId] = useState('');
-  const rows = getFilteredAppointments(db, user, { period, status, date, branchId, query });
+  const pricingAppointment = db.appointments.find((row) => row.id === pricingId);
+  const rows = getFilteredAppointments(db, user, { period, status, date, branchId, query }).filter(
+    (a) =>
+      user.role !== 'staff' ||
+      (['pending', 'confirmed'].includes(a.status) &&
+        a.paymentStatus === 'paid' &&
+        future(a.date, a.time)),
+  );
+  const reviewCount =
+    user.role === 'staff'
+      ? db.appointments.filter(
+          (a) =>
+            a.branchId === user.branchId &&
+            a.status === 'pending' &&
+            a.paymentStatus === 'paid' &&
+            future(a.date, a.time),
+        ).length
+      : 0;
   const cards = usePagination(rows, 8);
   function open(row, type) {
     setAction({ row, type });
@@ -73,7 +92,11 @@ export function AppointmentsPage() {
         ...Object.fromEntries(new FormData(e.currentTarget)),
       });
       setSuccess(
-        action.type === 'pay' ? 'Đã ghi nhận thu tiền mô phỏng.' : 'Đã cập nhật lịch hẹn.',
+        action.type === 'pay'
+          ? 'Đã ghi nhận thu tiền mô phỏng.'
+          : action.type === 'cancelled' && action.row.paymentStatus === 'paid'
+            ? 'Đã hủy lịch. Khoản đã thanh toán đang chờ xử lý hoàn tiền.'
+            : 'Đã cập nhật lịch hẹn.',
       );
       setError('');
       setAction(null);
@@ -94,7 +117,7 @@ export function AppointmentsPage() {
             {payingId === a.id ? 'Đang mở VNPay…' : 'Thanh toán VNPay'}
           </button>
         )}
-        {receptionist && a.status === 'pending' && (
+        {receptionist && a.status === 'pending' && a.paymentStatus === 'paid' && (
           <>
             <button onClick={() => open(a, 'confirmed')}>Chấp nhận</button>
             <button className="text-red-600!" onClick={() => open(a, 'rejected')}>
@@ -121,7 +144,8 @@ export function AppointmentsPage() {
         )}
         {['awaiting_payment', 'pending', 'confirmed'].includes(a.status) &&
           !a.billing.receivedAt &&
-          (isAdmin(user) || (patient && future(a.date, a.time))) && (
+          (isAdmin(user) || patient) &&
+          future(a.date, a.time) && (
             <button className="text-red-600!" onClick={() => open(a, 'cancelled')}>
               Hủy lịch
             </button>
@@ -130,8 +154,21 @@ export function AppointmentsPage() {
           a.status === 'confirmed' &&
           !a.billing.receivedAt &&
           !future(a.date, a.time) && <button onClick={() => open(a, 'absent')}>Vắng mặt</button>}
-        {(patient || receptionist) && (
+        {(patient || receptionist) && a.source !== 'backend' && (
           <button onClick={() => setBillingId(a.id)}>Chi phí & BHYT</button>
+        )}
+        {(patient || receptionist) && a.source === 'backend' && (
+          <button onClick={() => setPricingId(a.id)}>Xem bảng giá & BHYT</button>
+        )}
+        {a.source === 'backend' && a.paymentStatus === 'paid' && (
+          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
+            Đã thanh toán VNPay
+          </span>
+        )}
+        {a.source === 'backend' && a.paymentStatus === 'refund_pending' && (
+          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+            Chờ xử lý hoàn tiền
+          </span>
         )}
         {isAdmin(user) && a.status === 'completed' && (
           <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">
@@ -173,6 +210,14 @@ export function AppointmentsPage() {
               : 'Thông tin lịch khám, trạng thái và các bước tiếp theo.'
         }
       >
+        {user.role === 'staff' && (
+          <Link
+            className="inline-flex min-h-11 items-center justify-center rounded-xl bg-sky-700 px-5 py-2.5 font-semibold text-white hover:bg-sky-800"
+            to="/nhan-vien/dat-lich"
+          >
+            + Đặt lịch hộ khách
+          </Link>
+        )}
         {patient && (
           <Link
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:pointer-events-none disabled:opacity-50"
@@ -226,6 +271,40 @@ export function AppointmentsPage() {
           </button>
         </div>
       )}
+      {user.role === 'staff' && (
+        <div className="mb-5 grid gap-3 sm:grid-cols-2">
+          <button
+            type="button"
+            onClick={() => setStatus('pending')}
+            aria-pressed={status === 'pending'}
+            className={`rounded-xl border p-4 text-left shadow-sm ${status === 'pending' ? 'border-sky-400 bg-sky-50' : 'border-slate-200 bg-white'}`}
+          >
+            <span className="block text-sm font-semibold text-slate-600">Cần duyệt</span>
+            <strong className="mt-1 block text-2xl text-brand-900">{reviewCount}</strong>
+            <span className="text-xs text-slate-500">Đã thanh toán · tại cơ sở của bạn</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatus('confirmed')}
+            aria-pressed={status === 'confirmed'}
+            className={`rounded-xl border p-4 text-left shadow-sm ${status === 'confirmed' ? 'border-sky-400 bg-sky-50' : 'border-slate-200 bg-white'}`}
+          >
+            <span className="block text-sm font-semibold text-slate-600">Đã xác nhận</span>
+            <strong className="mt-1 block text-2xl text-brand-900">
+              {
+                db.appointments.filter(
+                  (a) =>
+                    a.branchId === user.branchId &&
+                    a.status === 'confirmed' &&
+                    a.paymentStatus === 'paid' &&
+                    future(a.date, a.time),
+                ).length
+              }
+            </strong>
+            <span className="text-xs text-slate-500">Lịch sắp tới</span>
+          </button>
+        </div>
+      )}
       <FilterPanel>
         <Field label={patient ? 'Tìm lịch khám' : 'Tìm bệnh nhân / mã lịch'}>
           <input
@@ -235,15 +314,17 @@ export function AppointmentsPage() {
             placeholder="Nhập tên hoặc mã lịch…"
           />
         </Field>
-        <Select
-          label="Trạng thái"
-          value={status}
-          onChange={setStatus}
-          options={Object.entries(statuses)
-            .slice(0, 6)
-            .map(([id, name]) => ({ id, name }))}
-          placeholder="Tất cả trạng thái"
-        />
+        {user.role !== 'staff' && (
+          <Select
+            label="Trạng thái"
+            value={status}
+            onChange={setStatus}
+            options={Object.entries(statuses)
+              .slice(0, 6)
+              .map(([id, name]) => ({ id, name }))}
+            placeholder="Tất cả trạng thái"
+          />
+        )}
         <Field label="Ngày khám">
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
@@ -343,7 +424,15 @@ export function AppointmentsPage() {
                 </div>
               </article>
             ))}
-            {!rows.length && <Empty text="Không có lịch hẹn phù hợp." />}
+            {!rows.length && (
+              <Empty
+                text={
+                  user.role === 'staff'
+                    ? 'Không có lịch đã thanh toán cần xử lý trong bộ lọc này.'
+                    : 'Không có lịch hẹn phù hợp.'
+                }
+              />
+            )}
           </div>
           <Pagination
             page={cards.page}
@@ -358,6 +447,22 @@ export function AppointmentsPage() {
           <BillingPanel appointmentId={billingId} />
         </Modal>
       )}
+      {pricingAppointment && (
+        <Modal title="Bảng tính giá & BHYT" close={() => setPricingId('')}>
+          <div className="space-y-4">
+            <p className="text-sm text-slate-600">
+              Lịch {pricingAppointment.id} · Giá đặt khám được lưu khi tạo lịch.
+            </p>
+            <PriceBreakdown
+              price={appointmentPrice(pricingAppointment)}
+              title="Chi tiết giá dịch vụ"
+            />
+            <p className="rounded-xl bg-sky-50 p-3 text-sm text-sky-900">
+              BHYT chưa được áp dụng trong thanh toán trực tuyến. Mức BHYT ở bảng này là 0đ.
+            </p>
+          </div>
+        </Modal>
+      )}
       {action && (
         <Modal
           title={action.type === 'pay' ? 'Xác nhận thu tiền mô phỏng' : 'Cập nhật lịch hẹn'}
@@ -368,6 +473,11 @@ export function AppointmentsPage() {
               {action.row.patientName} · {formatDate(action.row.date)} · {action.row.time}
             </p>
             <p>{action.type === 'pay' ? money(action.row.price) : statuses[action.type]}</p>
+            {action.type === 'cancelled' && action.row.paymentStatus === 'paid' && (
+              <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
+                Lịch đã thanh toán VNPay. Sau khi hủy, khoản tiền sẽ chờ nhân viên xử lý hoàn tiền.
+              </p>
+            )}
             {action.type === 'confirmed' && action.row.bookingMode === 'facility' && (
               <Field label="Giờ tiếp nhận dự kiến">
                 <input name="time" type="time" required />

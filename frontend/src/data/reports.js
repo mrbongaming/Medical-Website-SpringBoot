@@ -52,7 +52,7 @@ export function report(db, user, filters) {
       ),
   );
   const breakdown = Object.fromEntries(
-    ['pending', 'confirmed', 'completed', 'cancelled', 'rejected', 'absent'].map((s) => [
+    ['awaiting_payment', 'pending', 'confirmed', 'completed', 'cancelled', 'rejected', 'absent'].map((s) => [
       s,
       appointments.filter((a) => a.status === s).length,
     ]),

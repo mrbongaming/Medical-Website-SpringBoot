@@ -16,7 +16,7 @@ import { ReportTable } from './ReportTable';
 export default function ReportsPage() {
   const { db, user } = useHospital();
   const [filters, setFilters] = useState({
-    from: dateKey().slice(0, 8) + '01',
+    from: relativeDate(-365),
     to: dateKey(),
     branchId: user.branchId || '',
     doctorId: '',
@@ -154,7 +154,7 @@ export default function ReportsPage() {
             ]),
           },
           {
-            title: 'Phiếu thu mô phỏng · theo ngày thu',
+            title: 'Khoản thu · theo ngày giao dịch',
             headers: ['Mã phiếu', 'Ngày thu', 'Cơ sở', 'Lịch hẹn', 'Số tiền'],
             rows: d.payments.map((p) => [
               p.id,
@@ -195,6 +195,7 @@ export default function ReportsPage() {
             ['Hôm nay', dateKey()],
             ['7 ngày', relativeDate(-6)],
             ['Tháng này', dateKey().slice(0, 8) + '01'],
+            ['12 tháng', relativeDate(-365)],
           ].map(([label, from]) => (
             <button
               className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-600 hover:border-sky-300 hover:text-sky-700"

@@ -1,5 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { appointmentApi, authApi, profileApi, publicApi, setAccessToken } from '../api/client';
+import {
+  appointmentApi,
+  authApi,
+  paymentApi,
+  profileApi,
+  publicApi,
+  setAccessToken,
+} from '../api/client';
 import { emptyData } from '../data/emptyData';
 import { calculatePrice } from '../helpers/PricingHelpers';
 import { ToastStack } from '../components/ToastStack';
@@ -195,10 +202,15 @@ export default function HospitalProvider({ children }) {
 
   const loadBackendAppointments = useCallback(
     async (account) => {
-      const rows = await appointmentApi.currentUser();
+      const admin = ['branchAdmin', 'superAdmin'].includes(account.role);
+      const [rows, receipts] = await Promise.all([
+        appointmentApi.currentUser(),
+        admin ? paymentApi.reportReceipts() : Promise.resolve([]),
+      ]);
       updateDb((previous) => ({
         ...previous,
         appointments: rows.map((item) => backendAppointment(item, account, previous)),
+        payments: receipts.map((item) => ({ ...item, amount: Number(item.amount) })),
       }));
     },
     [updateDb],
@@ -280,6 +292,11 @@ export default function HospitalProvider({ children }) {
       await loadBackendAppointments(backendUser);
       return;
     }
+    if (type === 'appointment' && payload.status === 'cancelled') {
+      await appointmentApi.cancel(payload.id, payload.reason);
+      await loadBackendAppointments(backendUser);
+      return;
+    }
     void type;
     void payload;
     throw new Error('Chức năng này chưa có API ghi dữ liệu ở backend.');
@@ -296,6 +313,10 @@ export default function HospitalProvider({ children }) {
       setApiError(error.message);
     }
     return result.id;
+  }
+
+  async function lookupPatient(phone) {
+    return appointmentApi.lookupPatient(phone);
   }
 
   async function login({ email, password }) {
@@ -334,6 +355,7 @@ export default function HospitalProvider({ children }) {
         updateDb((previous) => ({
           ...previous,
           appointments: [],
+          payments: [],
         }));
       }
     }
@@ -350,6 +372,7 @@ export default function HospitalProvider({ children }) {
         register,
         refreshUser,
         bookAppointment,
+        lookupPatient,
         logout,
         authReady,
         apiState,

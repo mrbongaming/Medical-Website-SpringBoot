@@ -8,6 +8,7 @@ import java.util.Map;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -21,16 +22,19 @@ public class VnpayIpnController {
     private final AppointmentRepository appointmentRepository;
     private final VnpayPaymentGateway gateway;
     private final PaymentNotificationOutboxWriter notifications;
+    private final JdbcTemplate jdbc;
 
     public VnpayIpnController(
             PaymentAttemptRepository repository,
             AppointmentRepository appointmentRepository,
             VnpayPaymentGateway gateway,
-            PaymentNotificationOutboxWriter notifications) {
+            PaymentNotificationOutboxWriter notifications,
+            JdbcTemplate jdbc) {
         this.repository = repository;
         this.appointmentRepository = appointmentRepository;
         this.gateway = gateway;
         this.notifications = notifications;
+        this.jdbc = jdbc;
     }
 
     @GetMapping("/status")
@@ -82,6 +86,11 @@ public class VnpayIpnController {
                 && "00".equals(parameters.get("vnp_TransactionStatus"))) {
             attempt.markPaid(transactionId);
             appointment.confirmBookingPayment();
+            jdbc.update("insert into payments (id, appointment_id, branch_id, amount, payment_date, "
+                            + "method, reference, created_by, created_at, purpose) "
+                            + "values (?, ?, ?, ?, ?, 'vnpay', ?, 'vnpay-ipn', utc_timestamp(6), 'booking_prepayment')",
+                    "vnpay-" + attempt.getId(), appointment.getId(), appointment.getBranch().getId(),
+                    attempt.getAmount(), now.toLocalDate(), attempt.getId());
             var recipient = appointment.getRecipient();
             var patientName = recipient == null
                     ? appointment.getBookedBy().getName()
