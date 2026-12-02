@@ -51,6 +51,43 @@ public class Appointment {
 
     protected Appointment() {}
 
+    public static Appointment booking(
+            String id,
+            UserAccount bookedBy,
+            Branch branch,
+            Doctor doctor,
+            Department department,
+            Specialty specialty,
+            ExamPackage examPackage,
+            String bookingMode,
+            LocalDate appointmentDate,
+            LocalTime appointmentTime,
+            String serviceName,
+            BigDecimal price,
+            String notes,
+            OffsetDateTime createdAt) {
+        var appointment = new Appointment();
+        appointment.id = id;
+        appointment.bookedBy = bookedBy;
+        appointment.branch = branch;
+        appointment.doctor = doctor;
+        appointment.department = department;
+        appointment.specialty = specialty;
+        appointment.examPackage = examPackage;
+        appointment.bookingMode = bookingMode;
+        appointment.appointmentDate = appointmentDate;
+        appointment.appointmentTime = appointmentTime;
+        appointment.status = "pending";
+        appointment.serviceName = serviceName;
+        appointment.quotedPrice = price;
+        appointment.paymentStatus = "not_due";
+        appointment.prepaymentAmount = price;
+        appointment.durationMinutes = 30;
+        appointment.notes = notes;
+        appointment.createdAt = createdAt;
+        return appointment;
+    }
+
     public String getId() { return id; }
     public UserAccount getBookedBy() { return bookedBy; }
     public Branch getBranch() { return branch; }

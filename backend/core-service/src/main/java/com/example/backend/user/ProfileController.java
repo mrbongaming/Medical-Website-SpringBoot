@@ -1,10 +1,10 @@
 package com.example.backend.user;
 
+import com.example.backend.user.repository.UserAccountRepository;
 import java.time.LocalDate;
 import java.util.regex.Pattern;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,20 +19,24 @@ import org.springframework.web.server.ResponseStatusException;
 @RequestMapping("/api/profile")
 public class ProfileController {
     private static final Pattern PHONE = Pattern.compile("0[0-9]{9}");
-    private final JdbcTemplate jdbc;
+    private final UserAccountRepository users;
 
-    public ProfileController(JdbcTemplate jdbc) { this.jdbc = jdbc; }
+    public ProfileController(UserAccountRepository users) {
+        this.users = users;
+    }
 
     @GetMapping
     @Transactional
     public Profile get(@AuthenticationPrincipal Jwt jwt) {
         ensureAccount(jwt);
-        return jdbc.queryForObject(
-                "select name, phone, birth_date, address, branch_id, doctor_id from user_accounts where id = ?",
-                (rs, row) -> new Profile(rs.getString("name"), rs.getString("phone"),
-                        rs.getObject("birth_date", LocalDate.class), rs.getString("address"),
-                        rs.getString("branch_id"), rs.getString("doctor_id")),
-                jwt.getSubject());
+        var account = users.findById(jwt.getSubject()).orElseThrow();
+        return new Profile(
+                account.getName(),
+                account.getPhone(),
+                account.getBirthDate(),
+                account.getAddress(),
+                account.getBranch() == null ? null : account.getBranch().getId(),
+                account.getDoctor() == null ? null : account.getDoctor().getId());
     }
 
     @PutMapping
@@ -45,14 +49,16 @@ public class ProfileController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ngày sinh không hợp lệ.");
         var phone = input.phone() == null || input.phone().isBlank() ? null : input.phone();
         try {
-            jdbc.update("update user_accounts set phone = ?, birth_date = ?, address = ? where id = ?",
-                    phone, input.birthDate(), input.address(), jwt.getSubject());
+            var account = users.findById(jwt.getSubject()).orElseThrow();
+            account.updateProfile(phone, input.birthDate(), input.address());
+            users.saveAndFlush(account);
         } catch (DataIntegrityViolationException conflict) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Số điện thoại đã được sử dụng.");
         }
         return get(jwt);
     }
 
+    @Transactional
     public void ensureAccount(Jwt jwt) {
         String role = switch (jwt.getClaimAsString("role")) {
             case "DOCTOR" -> "doctor";
@@ -61,9 +67,7 @@ public class ProfileController {
             case "SUPER_ADMIN" -> "superAdmin";
             default -> "patient";
         };
-        jdbc.update("insert into user_accounts (id, name, role, phone, active, version) "
-                        + "values (?, ?, ?, null, true, 0) on duplicate key update id = id",
-                jwt.getSubject(), jwt.getClaimAsString("name"), role);
+        users.insertIfAbsent(jwt.getSubject(), jwt.getClaimAsString("name"), role);
     }
 
     public record Profile(

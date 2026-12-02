@@ -8,7 +8,6 @@ import java.util.Map;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -22,19 +21,19 @@ public class VnpayIpnController {
     private final AppointmentRepository appointmentRepository;
     private final VnpayPaymentGateway gateway;
     private final PaymentNotificationOutboxWriter notifications;
-    private final JdbcTemplate jdbc;
+    private final PaymentRepository payments;
 
     public VnpayIpnController(
             PaymentAttemptRepository repository,
             AppointmentRepository appointmentRepository,
             VnpayPaymentGateway gateway,
             PaymentNotificationOutboxWriter notifications,
-            JdbcTemplate jdbc) {
+            PaymentRepository payments) {
         this.repository = repository;
         this.appointmentRepository = appointmentRepository;
         this.gateway = gateway;
         this.notifications = notifications;
-        this.jdbc = jdbc;
+        this.payments = payments;
     }
 
     @GetMapping("/status")
@@ -42,7 +41,7 @@ public class VnpayIpnController {
         if (txnRef.isBlank()) {
             return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).build();
         }
-        var attempt = repository.findById(txnRef).orElse(null);
+        var attempt = repository.findByIdWithAppointment(txnRef).orElse(null);
         if (attempt == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .cacheControl(CacheControl.noStore())
@@ -94,11 +93,12 @@ public class VnpayIpnController {
             attempt.markPaid(transactionId);
             if (payable) appointment.confirmBookingPayment();
             else appointment.markLatePaymentForRefund();
-            jdbc.update("insert into payments (id, appointment_id, branch_id, amount, payment_date, "
-                            + "method, reference, created_by, created_at, purpose) "
-                            + "values (?, ?, ?, ?, ?, 'vnpay', ?, 'vnpay-ipn', utc_timestamp(6), 'booking_prepayment')",
-                    "vnpay-" + attempt.getId(), appointment.getId(), appointment.getBranch().getId(),
-                    attempt.getAmount(), now.toLocalDate(), attempt.getId());
+            payments.save(Payment.vnpayBookingPrepayment(
+                    "vnpay-" + attempt.getId(),
+                    appointment,
+                    attempt.getAmount(),
+                    attempt.getId(),
+                    now.toLocalDate()));
             if (!payable) return response("00", "Late payment recorded for refund");
             var recipient = appointment.getRecipient();
             var patientName = recipient == null

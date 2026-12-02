@@ -1,37 +1,74 @@
 package com.example.backend.appointment.service;
 
 import com.example.backend.appointment.dto.CreateAppointmentRequest;
+import com.example.backend.appointment.entity.Appointment;
+import com.example.backend.appointment.entity.AppointmentRecipient;
+import com.example.backend.appointment.repository.AppointmentRecipientRepository;
+import com.example.backend.appointment.repository.AppointmentRepository;
+import com.example.backend.branch.repository.BranchRepository;
+import com.example.backend.department.repository.DepartmentRepository;
+import com.example.backend.doctor.entity.Doctor;
+import com.example.backend.doctor.repository.DoctorRepository;
+import com.example.backend.exampackage.entity.ExamPackage;
+import com.example.backend.exampackage.repository.ExamPackageRepository;
 import com.example.backend.schedule.DoctorAvailabilityService;
+import com.example.backend.specialty.entity.Specialty;
+import com.example.backend.specialty.repository.SpecialtyRepository;
 import com.example.backend.user.ProfileController;
+import com.example.backend.user.entity.UserAccount;
 import com.example.backend.user.repository.UserAccountRepository;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.time.ZoneOffset;
 import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AppointmentBookingService {
     private static final ZoneId ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
-    private final JdbcTemplate jdbc;
     private final DoctorAvailabilityService availability;
     private final ProfileController profiles;
     private final UserAccountRepository users;
     private final FacilityAvailabilityService facilities;
+    private final BranchRepository branches;
+    private final DepartmentRepository departments;
+    private final SpecialtyRepository specialties;
+    private final ExamPackageRepository packages;
+    private final DoctorRepository doctors;
+    private final AppointmentRepository appointments;
+    private final AppointmentRecipientRepository recipients;
 
-    public AppointmentBookingService(JdbcTemplate jdbc, DoctorAvailabilityService availability,
-            ProfileController profiles, UserAccountRepository users, FacilityAvailabilityService facilities) {
-        this.jdbc = jdbc;
+    public AppointmentBookingService(
+            DoctorAvailabilityService availability,
+            ProfileController profiles,
+            UserAccountRepository users,
+            FacilityAvailabilityService facilities,
+            BranchRepository branches,
+            DepartmentRepository departments,
+            SpecialtyRepository specialties,
+            ExamPackageRepository packages,
+            DoctorRepository doctors,
+            AppointmentRepository appointments,
+            AppointmentRecipientRepository recipients) {
         this.availability = availability;
         this.profiles = profiles;
         this.users = users;
         this.facilities = facilities;
+        this.branches = branches;
+        this.departments = departments;
+        this.specialties = specialties;
+        this.packages = packages;
+        this.doctors = doctors;
+        this.appointments = appointments;
+        this.recipients = recipients;
     }
 
     @Transactional
@@ -69,46 +106,48 @@ public class AppointmentBookingService {
         if (request.patientBirthDate() != null && request.patientBirthDate().isAfter(today))
             bad("Ngày sinh không hợp lệ.");
 
-        var branch = jdbc.query("select id from branches where id = ? and active = true",
-                (rs, i) -> rs.getString(1), request.branchId());
-        if (branch.isEmpty()) bad("Cơ sở không còn hoạt động.");
-        var department = jdbc.query("select id from departments where branch_id = ? and specialty_id = ? and active = true limit 1",
-                (rs, i) -> rs.getString(1), request.branchId(), request.specialtyId());
-        if (department.isEmpty()) bad("Chuyên khoa không có tại cơ sở này.");
+        var branch = branches.findByIdAndActiveTrue(request.branchId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Cơ sở không còn hoạt động."));
+        var department = departments
+                .findFirstByBranch_IdAndSpecialty_IdAndActiveTrue(request.branchId(), request.specialtyId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Chuyên khoa không có tại cơ sở này."));
+        var specialty = specialties.findByIdAndActiveTrue(request.specialtyId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Chuyên khoa không còn hoạt động."));
 
         String mode;
         BigDecimal price;
         String serviceName;
+        ExamPackage examPackage = null;
+        Doctor doctor = null;
         String doctorId = request.doctorId() == null || request.doctorId().isBlank() ? null : request.doctorId();
         String packageId = request.packageId() == null || request.packageId().isBlank() ? null : request.packageId();
         if (packageId != null) {
-            var packages = jdbc.query("select p.name, p.price from exam_packages p join package_branches pb on pb.package_id = p.id "
-                    + "where p.id = ? and p.specialty_id = ? and pb.branch_id = ? and p.active = true",
-                    (rs, i) -> new Offer(rs.getString(1), rs.getBigDecimal(2)),
-                    packageId, request.specialtyId(), request.branchId());
-            if (packages.isEmpty()) bad("Gói khám không có tại cơ sở này.");
-            serviceName = packages.getFirst().name();
-            price = packages.getFirst().price();
+            examPackage = packages
+                    .findByIdAndActiveTrueAndSpecialty_IdAndBranches_Id(
+                            packageId, request.specialtyId(), request.branchId())
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST, "Gói khám không có tại cơ sở này."));
+            serviceName = examPackage.getName();
+            price = examPackage.getPrice();
         } else {
-            var specialties = jdbc.query("select name from specialties where id = ? and active = true",
-                    (rs, i) -> rs.getString(1), request.specialtyId());
-            if (specialties.isEmpty()) bad("Chuyên khoa không còn hoạt động.");
-            serviceName = specialties.getFirst();
+            serviceName = specialty.getName();
             price = null;
         }
         if (doctorId != null) {
             // Lock the doctor row so concurrent requests for the same slot are serialized.
-            var doctors = jdbc.query("select price from doctors where id = ? and branch_id = ? "
-                    + "and specialty_id = ? and active = true for update",
-                    (rs, i) -> rs.getBigDecimal(1), doctorId, request.branchId(), request.specialtyId());
-            if (doctors.isEmpty()) bad("Bác sĩ không có tại cơ sở này.");
+            doctor = doctors.findActiveForBooking(doctorId, request.branchId(), request.specialtyId())
+                    .orElseThrow(() -> new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST, "Bác sĩ không có tại cơ sở này."));
             if (request.time() == null) bad("Cần chọn giờ khám.");
             var available = availability.preview().stream().anyMatch(day ->
                     day.doctorId().equals(doctorId) && day.date().equals(request.date())
                             && day.times().contains(request.time()));
             if (!available) bad("Khung giờ đã được đặt hoặc không còn khả dụng.");
             mode = "doctor";
-            if (price == null) price = doctors.getFirst();
+            if (price == null) price = doctor.getPrice();
         } else {
             if (packageId == null) bad("Vui lòng chọn bác sĩ hoặc gói khám.");
             if (facilities.availableTimes(request.branchId(), request.date(), patientId, "").isEmpty())
@@ -117,32 +156,45 @@ public class AppointmentBookingService {
         }
         if (price == null || price.signum() <= 0) bad("Giá dịch vụ không hợp lệ.");
         if (!staffBooking) profiles.ensureAccount(jwt);
-        if (!staffBooking && !relative) jdbc.update("update user_accounts set phone = coalesce(phone, ?), "
-                + "birth_date = coalesce(birth_date, ?), address = coalesce(address, ?) where id = ?",
-                request.phone(), request.patientBirthDate(), request.patientAddress(), patientId);
+        var patient = users.findById(patientId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST, "Không tìm thấy tài khoản bệnh nhân."));
+        if (!staffBooking && !relative) {
+            patient.fillMissingProfile(request.phone(), request.patientBirthDate(), request.patientAddress());
+            users.save(patient);
+        }
         var id = "AT-" + UUID.randomUUID().toString().substring(0, 12).toUpperCase();
         try {
-            jdbc.update("insert into appointments (id, booked_by_user_id, branch_id, doctor_id, department_id, "
-                    + "specialty_id, package_id, booking_mode, appointment_date, appointment_time, status, "
-                    + "service_name, quoted_price, payment_status, prepayment_amount, slot_hold_expires_at, "
-                    + "duration_minutes, notes, created_at, version) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-                    + "'pending', ?, ?, 'not_due', ?, null, "
-                    + "30, ?, utc_timestamp(6), 0)", id, patientId, request.branchId(), doctorId,
-                    department.getFirst(), request.specialtyId(), packageId, mode, request.date(), request.time(),
-                    serviceName, price, price, request.notes());
+            appointments.saveAndFlush(Appointment.booking(
+                    id,
+                    patient,
+                    branch,
+                    doctor,
+                    department,
+                    specialty,
+                    examPackage,
+                    mode,
+                    request.date(),
+                    request.time(),
+                    serviceName,
+                    price,
+                    request.notes(),
+                    OffsetDateTime.now(ZoneOffset.UTC)));
         } catch (DataIntegrityViolationException conflict) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Khung giờ vừa được đặt. Vui lòng chọn giờ khác.");
         }
-        jdbc.update("insert into appointment_recipients (appointment_id, recipient_type, relationship, "
-                + "full_name, phone, birth_date, address) values (?, ?, ?, ?, ?, ?, ?)", id,
-                request.recipientType(), request.relationship(), request.patientName(), request.phone(),
-                request.patientBirthDate(), request.patientAddress());
+        recipients.save(AppointmentRecipient.booking(
+                id,
+                request.recipientType(),
+                request.relationship(),
+                request.patientName(),
+                request.phone(),
+                request.patientBirthDate(),
+                request.patientAddress()));
         return id;
     }
 
     private static void bad(String message) {
         throw new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
-
-    private record Offer(String name, BigDecimal price) {}
 }

@@ -17,7 +17,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
@@ -34,14 +33,14 @@ class VnpayIpnControllerTests {
     @Mock private Appointment appointment;
     @Mock private AppointmentRecipient recipient;
     @Mock private UserAccount bookedBy;
-    @Mock private JdbcTemplate jdbc;
+    @Mock private PaymentRepository receiptRepository;
     @Mock private com.example.backend.branch.entity.Branch branch;
 
     private VnpayIpnController controller;
 
     @BeforeEach
     void setUp() {
-        controller = new VnpayIpnController(payments, appointments, gateway, notifications, jdbc);
+        controller = new VnpayIpnController(payments, appointments, gateway, notifications, receiptRepository);
         when(gateway.verify(org.mockito.ArgumentMatchers.anyMap())).thenReturn(true);
         when(payments.findByIdForUpdate("attempt")).thenReturn(Optional.of(attempt));
         when(attempt.getStatus()).thenReturn("pending");
@@ -73,13 +72,14 @@ class VnpayIpnControllerTests {
         assertThat(response).containsEntry("RspCode", "00");
         verify(notifications).appointmentConfirmed(
                 "user-id", "Patient Name", "appointment", "2030-01-02 lúc 09:30");
-        verify(jdbc).update(org.mockito.ArgumentMatchers.contains("insert into payments"),
-                org.mockito.ArgumentMatchers.eq("vnpay-attempt"),
-                org.mockito.ArgumentMatchers.eq("appointment"),
-                org.mockito.ArgumentMatchers.eq("branch-1"),
-                org.mockito.ArgumentMatchers.eq(new BigDecimal("1000")),
-                org.mockito.ArgumentMatchers.any(LocalDate.class),
-                org.mockito.ArgumentMatchers.eq("attempt"));
+        var receipt = org.mockito.ArgumentCaptor.forClass(Payment.class);
+        verify(receiptRepository).save(receipt.capture());
+        assertThat(receipt.getValue().getId()).isEqualTo("vnpay-attempt");
+        assertThat(receipt.getValue().getAppointmentId()).isEqualTo("appointment");
+        assertThat(receipt.getValue().getBranchId()).isEqualTo("branch-1");
+        assertThat(receipt.getValue().getAmount()).isEqualTo(new BigDecimal("1000"));
+        assertThat(receipt.getValue().getMethod()).isEqualTo("vnpay");
+        assertThat(receipt.getValue().getPurpose()).isEqualTo("booking_prepayment");
     }
 
     @Test
@@ -87,7 +87,7 @@ class VnpayIpnControllerTests {
         controller.ipn(callback("24", "02"));
 
         verifyNoInteractions(notifications);
-        verifyNoInteractions(jdbc);
+        verifyNoInteractions(receiptRepository);
     }
 
     @Test
@@ -96,7 +96,6 @@ class VnpayIpnControllerTests {
                 .thenReturn(OffsetDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusMinutes(1));
         when(attempt.getId()).thenReturn("attempt");
         when(appointment.getBranch()).thenReturn(branch);
-        when(branch.getId()).thenReturn("branch-1");
 
         var response = controller.ipn(callback("00", "00"));
 
@@ -105,8 +104,7 @@ class VnpayIpnControllerTests {
         verify(appointment, org.mockito.Mockito.never()).confirmBookingPayment();
         verify(attempt).markPaid("transaction");
         verifyNoInteractions(notifications);
-        verify(jdbc).update(org.mockito.ArgumentMatchers.contains("insert into payments"),
-                org.mockito.ArgumentMatchers.any(Object[].class));
+        verify(receiptRepository).save(org.mockito.ArgumentMatchers.any(Payment.class));
     }
 
     private static Map<String, String> callback(String responseCode, String transactionStatus) {

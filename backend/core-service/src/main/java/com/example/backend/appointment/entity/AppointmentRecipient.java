@@ -25,6 +25,25 @@ public class AppointmentRecipient {
 
     protected AppointmentRecipient() {}
 
+    public static AppointmentRecipient booking(
+            String appointmentId,
+            String recipientType,
+            String relationship,
+            String fullName,
+            String phone,
+            LocalDate birthDate,
+            String address) {
+        var recipient = new AppointmentRecipient();
+        recipient.appointmentId = appointmentId;
+        recipient.recipientType = recipientType;
+        recipient.relationship = relationship;
+        recipient.fullName = fullName;
+        recipient.phone = phone;
+        recipient.birthDate = birthDate;
+        recipient.address = address;
+        return recipient;
+    }
+
     public String getAppointmentId() { return appointmentId; }
     public String getRecipientType() { return recipientType; }
     public String getRelationship() { return relationship; }

@@ -38,4 +38,16 @@ public class UserAccount {
     public String getAddress() { return address; }
     public LocalDate getBirthDate() { return birthDate; }
     public boolean isActive() { return active; }
+
+    public void updateProfile(String phone, LocalDate birthDate, String address) {
+        this.phone = phone;
+        this.birthDate = birthDate;
+        this.address = address;
+    }
+
+    public void fillMissingProfile(String phone, LocalDate birthDate, String address) {
+        if (this.phone == null) this.phone = phone;
+        if (this.birthDate == null) this.birthDate = birthDate;
+        if (this.address == null) this.address = address;
+    }
 }

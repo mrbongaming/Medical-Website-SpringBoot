@@ -1,6 +1,8 @@
 package com.example.backend;
 
 import com.example.backend.appointment.repository.AppointmentRepository;
+import com.example.backend.appointment.repository.AppointmentRecipientRepository;
+import com.example.backend.appointment.entity.Appointment;
 import com.example.backend.branch.repository.BranchRepository;
 import com.example.backend.department.repository.DepartmentRepository;
 import com.example.backend.doctor.repository.DoctorRepository;
@@ -8,6 +10,7 @@ import com.example.backend.exampackage.repository.ExamPackageRepository;
 import com.example.backend.medicine.repository.MedicineRepository;
 import com.example.backend.payment.PaymentAttempt;
 import com.example.backend.payment.PaymentAttemptRepository;
+import com.example.backend.payment.PaymentRepository;
 import com.example.backend.schedule.DoctorAvailabilityRuleRepository;
 import com.example.backend.schedule.DoctorScheduleExceptionRepository;
 import com.example.backend.specialty.repository.SpecialtyRepository;
@@ -26,6 +29,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(
@@ -43,8 +47,10 @@ class BackendApplicationTests {
     @MockitoBean DoctorRepository doctorRepository;
     @MockitoBean ExamPackageRepository examPackageRepository;
     @MockitoBean AppointmentRepository appointmentRepository;
+    @MockitoBean AppointmentRecipientRepository appointmentRecipientRepository;
     @MockitoBean MedicineRepository medicineRepository;
     @MockitoBean PaymentAttemptRepository paymentAttemptRepository;
+    @MockitoBean PaymentRepository paymentRepository;
     @MockitoBean UserAccountRepository userAccountRepository;
     @MockitoBean DoctorAvailabilityRuleRepository doctorAvailabilityRuleRepository;
     @MockitoBean DoctorScheduleExceptionRepository doctorScheduleExceptionRepository;
@@ -81,12 +87,28 @@ class BackendApplicationTests {
         var attempt = PaymentAttempt.pending(
                 txnRef, null, new BigDecimal("1000"), "", OffsetDateTime.now().plusMinutes(15));
         attempt.markPaid("sandbox-transaction");
-        when(paymentAttemptRepository.findById(txnRef)).thenReturn(Optional.of(attempt));
+        when(paymentAttemptRepository.findByIdWithAppointment(txnRef)).thenReturn(Optional.of(attempt));
 
         var response = get("/api/public/payments/vnpay/status?txnRef=" + txnRef);
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).contains("\"status\":\"paid\"");
+    }
+
+    @Test
+    void publicVnpayStatusIncludesLatePaymentRefundState() throws Exception {
+        var txnRef = "abcdef1234567890abcdef1234567890";
+        var appointment = mock(Appointment.class);
+        when(appointment.getPaymentStatus()).thenReturn("refund_pending");
+        var attempt = PaymentAttempt.pending(
+                txnRef, appointment, new BigDecimal("1000"), "", OffsetDateTime.now().plusMinutes(15));
+        attempt.markPaid("sandbox-transaction");
+        when(paymentAttemptRepository.findByIdWithAppointment(txnRef)).thenReturn(Optional.of(attempt));
+
+        var response = get("/api/public/payments/vnpay/status?txnRef=" + txnRef);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("\"status\":\"refund_pending\"");
     }
 
     @Test
