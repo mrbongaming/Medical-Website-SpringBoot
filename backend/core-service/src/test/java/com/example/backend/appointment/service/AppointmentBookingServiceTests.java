@@ -29,6 +29,7 @@ class AppointmentBookingServiceTests {
     @Mock private DoctorAvailabilityService availability;
     @Mock private ProfileController profiles;
     @Mock private UserAccountRepository users;
+    @Mock private FacilityAvailabilityService facilities;
 
     @Test
     void staffCannotBookOutsideAssignedBranch() {
@@ -45,7 +46,7 @@ class AppointmentBookingServiceTests {
         var jwt = Jwt.withTokenValue("token").header("alg", "HS256")
                 .subject("staff-1").claim("role", "STAFF").build();
 
-        assertThatThrownBy(() -> new AppointmentBookingService(jdbc, availability, profiles, users)
+        assertThatThrownBy(() -> new AppointmentBookingService(jdbc, availability, profiles, users, facilities)
                 .book(request, jwt))
                 .isInstanceOf(ResponseStatusException.class)
                 .satisfies(error -> assertThat(((ResponseStatusException) error).getStatusCode())

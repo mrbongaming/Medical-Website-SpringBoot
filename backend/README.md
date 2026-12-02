@@ -116,6 +116,14 @@ nghỉ hoặc ca đặc biệt. API tính các khung giờ có thể đặt từ
 các lịch hẹn đang giữ chỗ; một bản ghi `appointments` chỉ được tạo khi có người
 thực sự đặt khám.
 
+Lịch đặt tại cơ sở lấy ngày còn chỗ từ `branches.active`, `service_open`,
+`service_close` và các lịch đã giữ chỗ. Có thể đóng cửa theo ngày hoặc thứ trong
+tuần bằng JSON `branches.details`, ví dụ
+`{"closedDates":["2026-12-05"],"closedWeekdays":[7]}` (`1` là thứ Hai,
+`7` là Chủ nhật). Giữ các thuộc tính khác của `details` khi cập nhật JSON.
+Danh sách ngày cho bệnh nhân và nhân viên đặt hộ dùng cùng dữ liệu với giờ tiếp
+nhận lúc duyệt; backend kiểm tra lại ngay khi tạo yêu cầu.
+
 File `.env` đã được `.gitignore`, không được commit credential thật.
 
 ### Tài khoản mẫu và cập nhật database cũ

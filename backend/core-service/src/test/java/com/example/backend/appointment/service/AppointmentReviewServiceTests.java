@@ -37,12 +37,13 @@ class AppointmentReviewServiceTests {
     @Mock private AppointmentRepository appointments;
     @Mock private UserAccountRepository userAccounts;
     @Mock private DoctorAvailabilityService availability;
+    @Mock private FacilityAvailabilityService facilities;
     @Mock private Jwt jwt;
     private AppointmentReviewService service;
 
     @BeforeEach
     void setUp() {
-        service = new AppointmentReviewService(appointments, userAccounts, availability);
+        service = new AppointmentReviewService(appointments, userAccounts, availability, facilities);
         when(jwt.getSubject()).thenReturn("staff-1");
         when(jwt.getClaimAsString("role")).thenReturn("STAFF");
         var reviewer = mock(UserAccount.class);
@@ -58,10 +59,9 @@ class AppointmentReviewServiceTests {
     void approvesFacilityAppointmentAndStartsTwentyMinutePaymentHold() {
         var appointment = pendingFacilityAppointment();
         when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
-        when(appointments.findLiveAppointmentTimes(
-                "patient-1", appointment.getAppointmentDate(), "appointment-1"))
-                .thenReturn(List.of());
         var time = LocalTime.of(10, 0);
+        when(facilities.availableTimes("branch-1", appointment.getAppointmentDate(),
+                "patient-1", "appointment-1")).thenReturn(List.of(time));
 
         service.review("appointment-1", new AppointmentReviewRequest("confirmed", null, time), jwt);
 
@@ -72,28 +72,11 @@ class AppointmentReviewServiceTests {
     }
 
     @Test
-    void listsOnlyUnreservedFacilityTimesAndAvoidsPatientOverlap() {
-        var appointment = pendingFacilityAppointment();
-        var date = appointment.getAppointmentDate();
-        when(appointments.findById("appointment-1")).thenReturn(Optional.of(appointment));
-        when(appointments.findReservedFacilityTimes("branch-1", date, "appointment-1"))
-                .thenReturn(List.of(LocalTime.of(10, 0)));
-        when(appointments.findLiveAppointmentTimes("patient-1", date, "appointment-1"))
-                .thenReturn(List.of(LocalTime.of(11, 0)));
-
-        var times = service.availableFacilityTimes("appointment-1", jwt);
-
-        assertThat(times).contains(LocalTime.of(7, 30), LocalTime.of(9, 30), LocalTime.of(10, 30))
-                .doesNotContain(LocalTime.of(10, 0), LocalTime.of(11, 0), LocalTime.of(17, 0));
-    }
-
-    @Test
     void refusesFacilityTimeThatBecameReservedBeforeApproval() {
         var appointment = pendingFacilityAppointment();
         when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
-        when(appointments.findReservedFacilityTimes(
-                "branch-1", appointment.getAppointmentDate(), "appointment-1"))
-                .thenReturn(List.of(LocalTime.of(10, 0)));
+        when(facilities.availableTimes("branch-1", appointment.getAppointmentDate(),
+                "patient-1", "appointment-1")).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.review("appointment-1",
                 new AppointmentReviewRequest("confirmed", null, LocalTime.of(10, 0)), jwt))
@@ -175,8 +158,6 @@ class AppointmentReviewServiceTests {
         when(appointment.getBookedBy()).thenReturn(patient);
         when(appointment.getAppointmentDate()).thenReturn(date);
         when(patient.getId()).thenReturn("patient-1");
-        when(appointment.getBranch().getServiceOpen()).thenReturn(LocalTime.of(7, 30));
-        when(appointment.getBranch().getServiceClose()).thenReturn(LocalTime.of(17, 0));
         return appointment;
     }
 

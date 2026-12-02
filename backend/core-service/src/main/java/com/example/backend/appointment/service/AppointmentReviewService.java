@@ -6,13 +6,11 @@ import com.example.backend.appointment.repository.AppointmentRepository;
 import com.example.backend.schedule.DoctorAvailabilityService;
 import com.example.backend.user.entity.UserAccount;
 import com.example.backend.user.repository.UserAccountRepository;
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -24,19 +22,20 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class AppointmentReviewService {
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
-    private static final long APPOINTMENT_INTERVAL_MINUTES = 30;
-
     private final AppointmentRepository appointments;
     private final UserAccountRepository userAccounts;
     private final DoctorAvailabilityService availability;
+    private final FacilityAvailabilityService facilities;
 
     public AppointmentReviewService(
             AppointmentRepository appointments,
             UserAccountRepository userAccounts,
-            DoctorAvailabilityService availability) {
+            DoctorAvailabilityService availability,
+            FacilityAvailabilityService facilities) {
         this.appointments = appointments;
         this.userAccounts = userAccounts;
         this.availability = availability;
+        this.facilities = facilities;
     }
 
     @Transactional(readOnly = true)
@@ -55,7 +54,8 @@ public class AppointmentReviewService {
                         || "paid".equals(appointment.getPaymentStatus()))) {
             throw new ResponseStatusException(HttpStatus.CONFLICT);
         }
-        return facilityTimes(appointment);
+        return facilities.availableTimes(appointment.getBranch().getId(), appointment.getAppointmentDate(),
+                appointment.getBookedBy().getId(), appointment.getId());
     }
 
     @Transactional
@@ -152,45 +152,12 @@ public class AppointmentReviewService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Cần nhập giờ tiếp nhận dự kiến.");
         }
-        if (!facilityTimes(appointment).contains(time)) {
+        if (!facilities.availableTimes(appointment.getBranch().getId(), appointment.getAppointmentDate(),
+                appointment.getBookedBy().getId(), appointment.getId()).contains(time)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT,
                     "Khung giờ tiếp nhận không còn khả dụng. Vui lòng chọn giờ khác.");
         }
         return time;
-    }
-
-    private List<LocalTime> facilityTimes(Appointment appointment) {
-        var branch = appointment.getBranch();
-        LocalTime open = branch.getServiceOpen() == null
-                ? LocalTime.of(7, 30)
-                : branch.getServiceOpen();
-        LocalTime close = branch.getServiceClose() == null
-                ? LocalTime.of(17, 0)
-                : branch.getServiceClose();
-        var date = appointment.getAppointmentDate();
-        var now = LocalDateTime.now(BUSINESS_ZONE);
-        if (!close.isAfter(open) || date.isBefore(now.toLocalDate())) return List.of();
-
-        var reserved = appointments.findReservedFacilityTimes(branch.getId(), date, appointment.getId());
-        var patientAppointments = appointments.findLiveAppointmentTimes(
-                appointment.getBookedBy().getId(), date, appointment.getId());
-        var result = new ArrayList<LocalTime>();
-        for (int seconds = open.toSecondOfDay();
-                seconds + APPOINTMENT_INTERVAL_MINUTES * 60 <= close.toSecondOfDay();
-                seconds += APPOINTMENT_INTERVAL_MINUTES * 60) {
-            var time = LocalTime.ofSecondOfDay(seconds);
-            // Staff must leave the complete payment window before today's visit.
-            if (!LocalDateTime.of(date, time).isAfter(now.plusMinutes(20))) continue;
-            LocalTime slot = time;
-            if (reserved.stream().anyMatch(existing -> overlaps(existing, slot))
-                    || patientAppointments.stream().anyMatch(existing -> overlaps(existing, slot))) continue;
-            result.add(slot);
-        }
-        return result;
-    }
-
-    private static boolean overlaps(LocalTime first, LocalTime second) {
-        return Math.abs(Duration.between(first, second).toMinutes()) < APPOINTMENT_INTERVAL_MINUTES;
     }
 
     private static void requireReviewerRole(UserAccount reviewer, String role) {

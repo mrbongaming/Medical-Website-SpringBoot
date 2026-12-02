@@ -82,4 +82,31 @@ public interface AppointmentRepository extends JpaRepository<Appointment, String
             @Param("branchId") String branchId,
             @Param("date") LocalDate date,
             @Param("appointmentId") String appointmentId);
+
+    @Query("""
+            select appointment from Appointment appointment
+            where appointment.branch.id = :branchId
+              and appointment.bookingMode = 'facility'
+              and appointment.appointmentDate between :from and :to
+              and appointment.appointmentTime is not null
+              and (appointment.status in ('awaiting_payment', 'confirmed')
+                   or (appointment.status = 'pending' and appointment.paymentStatus = 'paid'))
+            """)
+    List<Appointment> findReservedFacilityBookingsBetween(
+            @Param("branchId") String branchId,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to);
+
+    @Query("""
+            select appointment from Appointment appointment
+            where appointment.bookedBy.id = :patientId
+              and appointment.appointmentDate between :from and :to
+              and appointment.appointmentTime is not null
+              and appointment.status in ('awaiting_payment', 'pending', 'confirmed', 'completed')
+              and (appointment.status <> 'pending' or appointment.paymentStatus = 'paid')
+            """)
+    List<Appointment> findLivePatientBookingsBetween(
+            @Param("patientId") String patientId,
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to);
 }

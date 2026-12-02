@@ -2,6 +2,7 @@ package com.example.backend.schedule;
 
 import com.example.backend.appointment.entity.Appointment;
 import com.example.backend.appointment.repository.AppointmentRepository;
+import com.example.backend.branch.service.BranchOperatingSchedule;
 import com.example.backend.schedule.entity.DoctorAvailabilityRule;
 import com.example.backend.schedule.entity.DoctorScheduleException;
 import java.time.LocalDate;
@@ -26,14 +27,17 @@ public class DoctorAvailabilityService {
     private final DoctorAvailabilityRuleRepository rules;
     private final DoctorScheduleExceptionRepository exceptions;
     private final AppointmentRepository appointments;
+    private final BranchOperatingSchedule operatingSchedule;
 
     public DoctorAvailabilityService(
             DoctorAvailabilityRuleRepository rules,
             DoctorScheduleExceptionRepository exceptions,
-            AppointmentRepository appointments) {
+            AppointmentRepository appointments,
+            BranchOperatingSchedule operatingSchedule) {
         this.rules = rules;
         this.exceptions = exceptions;
         this.appointments = appointments;
+        this.operatingSchedule = operatingSchedule;
     }
 
     @Transactional(readOnly = true)
@@ -60,10 +64,13 @@ public class DoctorAvailabilityService {
             var doctor = doctorRules.getFirst().getDoctor();
             for (var date = from; !date.isAfter(to); date = date.plusDays(1)) {
                 var currentDate = date;
+                if (!operatingSchedule.isOpen(doctor.getBranch(), currentDate)) continue;
                 var dateExceptions = byDoctorAndDate.getOrDefault(key(doctor.getId(), currentDate), List.of());
                 var intervals = intervalsFor(doctorRules, dateExceptions, currentDate);
                 var times = intervals.stream()
                         .flatMap(interval -> interval.times().stream())
+                        .filter(time -> !time.isBefore(doctor.getBranch().getServiceOpen())
+                                && time.isBefore(doctor.getBranch().getServiceClose()))
                         .filter(time -> !occupied.contains(slotKey(doctor.getId(), currentDate, time)))
                         .distinct()
                         .sorted()
@@ -133,8 +140,9 @@ public class DoctorAvailabilityService {
     private record Interval(LocalTime start, LocalTime end, int minutes) {
         List<LocalTime> times() {
             var result = new ArrayList<LocalTime>();
-            for (var cursor = start; !cursor.plusMinutes(minutes).isAfter(end); cursor = cursor.plusMinutes(minutes))
-                result.add(cursor);
+            for (int seconds = start.toSecondOfDay();
+                    seconds + minutes * 60 <= end.toSecondOfDay(); seconds += minutes * 60)
+                result.add(LocalTime.ofSecondOfDay(seconds));
             return result;
         }
     }

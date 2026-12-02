@@ -37,6 +37,7 @@ public class Branch {
     public String getDescription() { return description; }
     public LocalTime getServiceOpen() { return serviceOpen; }
     public LocalTime getServiceClose() { return serviceClose; }
+    public String getDetails() { return details; }
     public boolean isInsuranceContract() { return insuranceContract; }
     public boolean isActive() { return active; }
 }

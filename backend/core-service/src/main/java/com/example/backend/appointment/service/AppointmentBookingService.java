@@ -23,13 +23,15 @@ public class AppointmentBookingService {
     private final DoctorAvailabilityService availability;
     private final ProfileController profiles;
     private final UserAccountRepository users;
+    private final FacilityAvailabilityService facilities;
 
     public AppointmentBookingService(JdbcTemplate jdbc, DoctorAvailabilityService availability,
-            ProfileController profiles, UserAccountRepository users) {
+            ProfileController profiles, UserAccountRepository users, FacilityAvailabilityService facilities) {
         this.jdbc = jdbc;
         this.availability = availability;
         this.profiles = profiles;
         this.users = users;
+        this.facilities = facilities;
     }
 
     @Transactional
@@ -109,6 +111,8 @@ public class AppointmentBookingService {
             if (price == null) price = doctors.getFirst();
         } else {
             if (packageId == null) bad("Vui lòng chọn bác sĩ hoặc gói khám.");
+            if (facilities.availableTimes(request.branchId(), request.date(), patientId, "").isEmpty())
+                bad("Ngày này không còn giờ tiếp nhận tại cơ sở. Vui lòng chọn ngày khác.");
             mode = "facility";
         }
         if (price == null || price.signum() <= 0) bad("Giá dịch vụ không hợp lệ.");

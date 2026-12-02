@@ -157,6 +157,11 @@ export const publicApi = {
 
 export const appointmentApi = {
   currentUser: () => request('/api/appointments'),
+  availableDates: (branchId, patientId) =>
+    request(`/api/appointments/available-dates?${new URLSearchParams({
+      branchId,
+      ...(patientId ? { patientId } : {}),
+    })}`),
   availableTimes: (id) => request(`/api/appointments/${encodeURIComponent(id)}/available-times`),
   lookupPatient: (phone) =>
     request(`/api/appointments/patients/lookup?phone=${encodeURIComponent(phone)}`),

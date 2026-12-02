@@ -53,6 +53,8 @@ BEGIN
         WHERE table_schema = 'antam_core' AND table_name = 'user_accounts'
     ) THEN
 
+-- details may include closedDates (YYYY-MM-DD) and closedWeekdays (ISO 1=Mon..7=Sun).
+-- Booking availability also requires active=true and a 30-minute slot within service_open/service_close.
 create table branches (
     id varchar(64) primary key,
     slug varchar(120) not null unique,

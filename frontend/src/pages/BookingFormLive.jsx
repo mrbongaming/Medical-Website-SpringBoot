@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useHospital } from '../state/context';
+import { appointmentApi } from '../api/client';
 
 function dateAfter(days) {
   const date = new Date();
@@ -30,6 +31,8 @@ export function BookingFormLive() {
   const [submitting, setSubmitting] = useState(false);
   const [matchedPatient, setMatchedPatient] = useState(null);
   const [searchingPatient, setSearchingPatient] = useState(false);
+  const [datesResult, setDatesResult] = useState({ key: '', dates: [], error: '' });
+  const [datesRefresh, setDatesRefresh] = useState(0);
 
   const selectedDoctor = db.doctors.find((row) => row.id === doctorId);
   const selectedPackage = db.packages.find((row) => row.id === packageId);
@@ -46,9 +49,33 @@ export function BookingFormLive() {
       (!selectedPackage || row.specialtyId === selectedPackage.specialtyId),
   );
   const specialtyId = selectedPackage?.specialtyId || selectedDoctor?.specialtyId || '';
-  const days = db.schedulePreviews.filter((row) => row.doctorId === doctorId);
+  const days = db.schedulePreviews.filter((row) =>
+    row.doctorId === doctorId && row.date >= bookingWindow.min && row.date <= bookingWindow.max);
   const slots = days.find((row) => row.date === date)?.times || [];
   const price = selectedPackage?.price || selectedDoctor?.price || 0;
+  const bookingPatientId = staffBooking ? matchedPatient?.id : user?.id;
+  const datesKey = effectiveBranchId && packageId && !doctorId && bookingPatientId
+    ? `${effectiveBranchId}|${packageId}|${bookingPatientId}|${datesRefresh}` : '';
+  const availableDates = datesResult.key === datesKey ? datesResult.dates : [];
+  const datesLoading = !!datesKey && datesResult.key !== datesKey;
+  const datesError = datesResult.key === datesKey ? datesResult.error : '';
+
+  useEffect(() => {
+    if (!datesKey) return undefined;
+    let active = true;
+    appointmentApi.availableDates(effectiveBranchId, staffBooking ? bookingPatientId : null)
+      .then((dates) => {
+        if (!active) return;
+        setDatesResult({ key: datesKey, dates, error: '' });
+        setDate((current) => (dates.includes(current) ? current : ''));
+      })
+      .catch((caught) => {
+        if (!active) return;
+        setDatesResult({ key: datesKey, dates: [], error: caught.message });
+        setDate('');
+      });
+    return () => { active = false; };
+  }, [datesKey, effectiveBranchId, bookingPatientId, staffBooking]);
 
   const bookingName = staffBooking
     ? matchedPatient?.name || ''
@@ -104,8 +131,16 @@ export function BookingFormLive() {
       setError('Vui lòng chọn gói khám hoặc bác sĩ.');
       return;
     }
+    if (!db.branches.some((branch) => branch.id === effectiveBranchId && branch.active)) {
+      setError('Cơ sở này không còn nhận lịch khám.');
+      return;
+    }
     if (selectedDoctor && !slots.includes(time)) {
       setError('Vui lòng chọn khung giờ còn trống.');
+      return;
+    }
+    if (!selectedDoctor && !availableDates.includes(date)) {
+      setError('Ngày này không còn giờ tiếp nhận tại cơ sở. Vui lòng chọn ngày khác.');
       return;
     }
     setSubmitting(true);
@@ -129,6 +164,7 @@ export function BookingFormLive() {
       setResult(id);
     } catch (caught) {
       setError(caught.message);
+      if (!doctorId) setDatesRefresh((current) => current + 1);
     } finally {
       setSubmitting(false);
     }
@@ -261,17 +297,41 @@ export function BookingFormLive() {
               ))}
             </select>
           ) : (
-            <input
+            <select
               required
-              type="date"
-              min={bookingWindow.min}
-              max={bookingWindow.max}
               value={date}
               onChange={(e) => setDate(e.target.value)}
+              disabled={!selectedPackage || !bookingPatientId || datesLoading || !!datesError}
               className="rounded-lg border p-3"
-            />
+            >
+              <option value="">
+                {datesLoading
+                  ? 'Đang kiểm tra ngày còn chỗ…'
+                  : !bookingPatientId && staffBooking
+                    ? 'Tìm tài khoản khách trước'
+                    : availableDates.length
+                      ? 'Chọn ngày còn giờ tiếp nhận'
+                      : 'Chưa có ngày phù hợp'}
+              </option>
+              {availableDates.map((day) => (
+                <option key={day} value={day}>{day.split('-').reverse().join('/')}</option>
+              ))}
+            </select>
           )}
         </label>
+        {!doctorId && selectedPackage && !datesLoading && (datesError || !availableDates.length) && (
+          <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            {datesError || (bookingPatientId
+              ? 'Cơ sở hiện chưa có ngày tiếp nhận còn chỗ trong 119 ngày tới.'
+              : 'Hãy tìm tài khoản khách để xem ngày còn chỗ.')}
+            {bookingPatientId && (
+              <button type="button" className="ml-2 font-semibold underline"
+                onClick={() => setDatesRefresh((current) => current + 1)}>
+                Kiểm tra lại
+              </button>
+            )}
+          </div>
+        )}
         {doctorId && (
           <label className="grid gap-1 font-semibold">
             Giờ khám
@@ -414,15 +474,16 @@ export function BookingFormLive() {
           disabled={
             submitting ||
             !['patient', 'staff'].includes(user?.role) ||
-            (staffBooking && !matchedPatient)
+            (staffBooking && !matchedPatient) ||
+            (!doctorId && (datesLoading || !availableDates.includes(date)))
           }
           className="rounded-lg bg-sky-700 px-5 py-3 font-semibold text-white disabled:opacity-50"
         >
           {submitting
             ? 'Đang đặt lịch…'
             : staffBooking
-              ? 'Giữ lịch cho khách'
-              : 'Giữ lịch và tiếp tục thanh toán'}
+              ? 'Gửi yêu cầu đặt lịch cho khách'
+              : 'Gửi yêu cầu đặt lịch'}
         </button>
       </form>
     </section>

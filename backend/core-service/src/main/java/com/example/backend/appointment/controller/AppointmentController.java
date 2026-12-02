@@ -6,9 +6,11 @@ import com.example.backend.appointment.dto.CreateAppointmentRequest;
 import com.example.backend.appointment.service.AppointmentBookingService;
 import com.example.backend.appointment.service.AppointmentQueryService;
 import com.example.backend.appointment.service.AppointmentReviewService;
+import com.example.backend.appointment.service.FacilityAvailabilityService;
 import com.example.backend.user.repository.UserAccountRepository;
 import jakarta.validation.Valid;
 import java.time.LocalTime;
+import java.time.LocalDate;
 import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -30,15 +32,18 @@ public class AppointmentController {
     private final AppointmentQueryService service;
     private final AppointmentBookingService booking;
     private final AppointmentReviewService reviews;
+    private final FacilityAvailabilityService facilities;
     private final UserAccountRepository users;
 
     public AppointmentController(
             AppointmentQueryService service,
             AppointmentBookingService booking,
-            AppointmentReviewService reviews, UserAccountRepository users) {
+            AppointmentReviewService reviews, FacilityAvailabilityService facilities,
+            UserAccountRepository users) {
         this.service = service;
         this.booking = booking;
         this.reviews = reviews;
+        this.facilities = facilities;
         this.users = users;
     }
 
@@ -60,6 +65,30 @@ public class AppointmentController {
     public List<AppointmentResponse> currentUserAppointments(
             @AuthenticationPrincipal Jwt jwt) {
         return service.forUser(jwt.getSubject(), jwt.getClaimAsString("role"));
+    }
+
+    @GetMapping("/available-dates")
+    public List<LocalDate> availableFacilityDates(@RequestParam String branchId,
+            @RequestParam(required = false) String patientId, @AuthenticationPrincipal Jwt jwt) {
+        String role = jwt.getClaimAsString("role");
+        String bookingPatientId;
+        if ("PATIENT".equals(role)) {
+            if (patientId != null && !patientId.isBlank() && !patientId.equals(jwt.getSubject()))
+                throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+            bookingPatientId = jwt.getSubject();
+        } else if ("STAFF".equals(role)) {
+            users.findById(jwt.getSubject())
+                    .filter(user -> user.isActive() && "staff".equals(user.getRole())
+                            && user.getBranch() != null && user.getBranch().getId().equals(branchId))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+            bookingPatientId = users.findById(patientId == null ? "" : patientId)
+                    .filter(user -> user.isActive() && "patient".equals(user.getRole()))
+                    .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Hãy tìm tài khoản khách trước khi chọn ngày khám.")).getId();
+        } else {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+        return facilities.availableDates(branchId, bookingPatientId);
     }
 
     @PostMapping
