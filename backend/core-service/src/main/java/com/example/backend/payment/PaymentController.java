@@ -5,6 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.servlet.http.HttpServletRequest;
 import com.example.backend.appointment.repository.AppointmentRepository;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -51,8 +52,18 @@ public class PaymentController {
                     .body(new PaymentStartResult(
                             "invalid_state", "", "Lịch hẹn không ở trạng thái có thể thanh toán."));
         }
-        if (appointment.getSlotHoldExpiresAt() != null
-                && appointment.getSlotHoldExpiresAt().isBefore(OffsetDateTime.now())) {
+        var now = OffsetDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        var slotHoldExpiresAt = appointment.getSlotHoldExpiresAt();
+        if (slotHoldExpiresAt == null || !slotHoldExpiresAt.isAfter(now)) {
+            return ResponseEntity.status(HttpStatus.GONE)
+                    .body(new PaymentStartResult("expired", "", "Thời gian giữ lịch đã hết."));
+        }
+        var expiresAt = now.plusMinutes(15);
+        if (slotHoldExpiresAt.isBefore(expiresAt)) {
+            expiresAt = slotHoldExpiresAt;
+        }
+        expiresAt = expiresAt.withNano(0);
+        if (!expiresAt.isAfter(now)) {
             return ResponseEntity.status(HttpStatus.GONE)
                     .body(new PaymentStartResult("expired", "", "Thời gian giữ lịch đã hết."));
         }
@@ -60,7 +71,7 @@ public class PaymentController {
         var attemptId = UUID.randomUUID().toString().replace("-", "");
         var clientIp = clientIp(servletRequest);
         var result = paymentGateway.createPayment(
-                attemptId, appointment.getId(), appointment.getPrepaymentAmount(), clientIp);
+                attemptId, appointment.getId(), appointment.getPrepaymentAmount(), clientIp, expiresAt);
         if (!"ready".equals(result.status())) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(result);
         }
@@ -69,7 +80,7 @@ public class PaymentController {
                 appointment,
                 appointment.getPrepaymentAmount(),
                 result.paymentUrl(),
-                OffsetDateTime.now().plusMinutes(15)));
+                expiresAt));
         return ResponseEntity.ok(result);
     }
 

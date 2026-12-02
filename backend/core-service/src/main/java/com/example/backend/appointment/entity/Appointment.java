@@ -75,4 +75,10 @@ public class Appointment {
         this.paymentStatus = "paid";
         this.status = "pending";
     }
+
+    public void expireBookingPayment() {
+        if (!"awaiting_payment".equals(status) || !"pending".equals(paymentStatus)) return;
+        this.paymentStatus = "expired";
+        this.status = "cancelled";
+    }
 }

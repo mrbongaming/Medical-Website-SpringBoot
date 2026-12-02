@@ -14,6 +14,8 @@ import java.time.OffsetDateTime;
 @Entity
 @Table(name = "payment_attempts")
 public class PaymentAttempt {
+    public static final long CALLBACK_GRACE_MINUTES = 5;
+
     @Id private String id;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "appointment_id") private Appointment appointment;
     private String provider;
@@ -52,6 +54,7 @@ public class PaymentAttempt {
     public Appointment getAppointment() { return appointment; }
     public BigDecimal getAmount() { return amount; }
     public String getStatus() { return status; }
+    public OffsetDateTime getExpiresAt() { return expiresAt; }
 
     public void markPaid(String transactionId) {
         this.status = "paid";
@@ -62,6 +65,12 @@ public class PaymentAttempt {
     public void markFailed(String transactionId) {
         this.status = "failed";
         this.providerTransactionId = transactionId;
+        this.updatedAt = OffsetDateTime.now();
+    }
+
+    public void markExpired() {
+        if (!"pending".equals(status)) return;
+        this.status = "expired";
         this.updatedAt = OffsetDateTime.now();
     }
 }

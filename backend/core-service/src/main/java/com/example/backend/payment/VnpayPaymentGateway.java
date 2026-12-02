@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
@@ -33,7 +34,7 @@ public class VnpayPaymentGateway implements PaymentGateway {
 
     @Override
     public PaymentStartResult createPayment(
-            String attemptId, String appointmentId, BigDecimal amount, String clientIp) {
+            String attemptId, String appointmentId, BigDecimal amount, String clientIp, OffsetDateTime expiresAt) {
         if (merchantCode.isBlank() || hashSecret.isBlank() || paymentUrl.isBlank() || returnUrl.isBlank()) {
             return new PaymentStartResult(
                     "not_configured",
@@ -42,7 +43,9 @@ public class VnpayPaymentGateway implements PaymentGateway {
         }
         try {
             var formatter = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
-            var now = LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+            var zone = ZoneId.of("Asia/Ho_Chi_Minh");
+            var now = LocalDateTime.now(zone);
+            var expireDate = LocalDateTime.ofInstant(expiresAt.toInstant(), zone);
             Map<String, String> parameters = new TreeMap<>();
             parameters.put("vnp_Version", "2.1.0");
             parameters.put("vnp_Command", "pay");
@@ -56,7 +59,7 @@ public class VnpayPaymentGateway implements PaymentGateway {
             parameters.put("vnp_ReturnUrl", returnUrl);
             parameters.put("vnp_IpAddr", clientIp == null || clientIp.isBlank() ? "127.0.0.1" : clientIp);
             parameters.put("vnp_CreateDate", formatter.format(now));
-            parameters.put("vnp_ExpireDate", formatter.format(now.plusMinutes(15)));
+            parameters.put("vnp_ExpireDate", formatter.format(expireDate));
 
             var signedData = parameters.entrySet().stream()
                     .map(entry -> encode(entry.getKey()) + "=" + encode(entry.getValue()))

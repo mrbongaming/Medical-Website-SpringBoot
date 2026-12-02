@@ -1,6 +1,7 @@
 package com.example.backend.appointment.service;
 
 import com.example.backend.appointment.dto.CreateAppointmentRequest;
+import com.example.backend.payment.PaymentAttempt;
 import com.example.backend.schedule.DoctorAvailabilityService;
 import com.example.backend.user.ProfileController;
 import java.math.BigDecimal;
@@ -80,10 +81,12 @@ public class AppointmentBookingService {
             if (doctors.isEmpty()) bad("Bác sĩ không có tại cơ sở này.");
             if (request.time() == null) bad("Cần chọn giờ khám.");
             // An expired hold must release the unique slot before checking availability.
-            jdbc.update("update appointments set status = 'cancelled', payment_status = 'expired' "
+            jdbc.update("update appointments set status = 'cancelled', payment_status = 'expired', "
+                    + "version = version + 1 "
                     + "where doctor_id = ? and appointment_date = ? and appointment_time = ? "
                     + "and status = 'awaiting_payment' and payment_status = 'pending' "
-                    + "and slot_hold_expires_at < current_timestamp(6)",
+                    + "and slot_hold_expires_at <= date_sub(current_timestamp(6), interval "
+                    + PaymentAttempt.CALLBACK_GRACE_MINUTES + " minute)",
                     doctorId, request.date(), request.time());
             var available = availability.preview().stream().anyMatch(day ->
                     day.doctorId().equals(doctorId) && day.date().equals(request.date())

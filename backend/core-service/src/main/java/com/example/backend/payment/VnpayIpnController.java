@@ -1,5 +1,8 @@
 package com.example.backend.payment;
 
+import com.example.backend.appointment.repository.AppointmentRepository;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.util.Map;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
@@ -14,10 +17,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/public/payments/vnpay")
 public class VnpayIpnController {
     private final PaymentAttemptRepository repository;
+    private final AppointmentRepository appointmentRepository;
     private final VnpayPaymentGateway gateway;
 
-    public VnpayIpnController(PaymentAttemptRepository repository, VnpayPaymentGateway gateway) {
+    public VnpayIpnController(
+            PaymentAttemptRepository repository,
+            AppointmentRepository appointmentRepository,
+            VnpayPaymentGateway gateway) {
         this.repository = repository;
+        this.appointmentRepository = appointmentRepository;
         this.gateway = gateway;
     }
 
@@ -41,19 +49,35 @@ public class VnpayIpnController {
     @Transactional
     public Map<String, String> ipn(@RequestParam Map<String, String> parameters) {
         if (!gateway.verify(parameters)) return response("97", "Invalid checksum");
-        var attempt = repository.findById(parameters.getOrDefault("vnp_TxnRef", "")).orElse(null);
+        var attempt = repository.findByIdForUpdate(parameters.getOrDefault("vnp_TxnRef", "")).orElse(null);
         if (attempt == null) return response("01", "Order not found");
         if ("paid".equals(attempt.getStatus())) return response("02", "Order already confirmed");
+        if (!"pending".equals(attempt.getStatus())) return response("02", "Order already finalized");
 
         var expectedAmount = attempt.getAmount().movePointRight(2).toBigIntegerExact().toString();
         if (!expectedAmount.equals(parameters.get("vnp_Amount"))) {
             return response("04", "Invalid amount");
         }
+        var appointment = appointmentRepository.findByIdForUpdate(attempt.getAppointment().getId()).orElse(null);
+        if (appointment == null) return response("01", "Appointment not found");
+        var now = OffsetDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        var holdExpiresAt = appointment.getSlotHoldExpiresAt();
+        if (!"awaiting_payment".equals(appointment.getStatus())
+                || !"pending".equals(appointment.getPaymentStatus())
+                || attempt.getExpiresAt() == null
+                || !attempt.getExpiresAt().plusMinutes(PaymentAttempt.CALLBACK_GRACE_MINUTES).isAfter(now)
+                || holdExpiresAt == null
+                || !holdExpiresAt.plusMinutes(PaymentAttempt.CALLBACK_GRACE_MINUTES).isAfter(now)) {
+            attempt.markExpired();
+            appointment.expireBookingPayment();
+            return response("02", "Payment attempt expired or appointment is no longer payable");
+        }
+
         var transactionId = parameters.getOrDefault("vnp_TransactionNo", "");
         if ("00".equals(parameters.get("vnp_ResponseCode"))
                 && "00".equals(parameters.get("vnp_TransactionStatus"))) {
             attempt.markPaid(transactionId);
-            attempt.getAppointment().confirmBookingPayment();
+            appointment.confirmBookingPayment();
         } else {
             attempt.markFailed(transactionId);
         }
