@@ -10,15 +10,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.antam.notification.email.NotificationEmailSender;
-import com.antam.notification.email.service.EmailService;
 
 @RestController
 @RequestMapping("/internal/emails")
 public class EmailController {
-    private final EmailService emails;
     private final NotificationEmailSender notifications;
-    public EmailController(EmailService emails, NotificationEmailSender notifications) {
-        this.emails = emails;
+
+    public EmailController(NotificationEmailSender notifications) {
         this.notifications = notifications;
     }
 
@@ -30,10 +28,8 @@ public class EmailController {
 
     @PostMapping("/appointment-confirmed")
     public DeliveryResponse appointment(@Valid @RequestBody AppointmentRequest request) {
-        var delivery = emails.send(request.to(), "Xác nhận lịch khám " + request.appointmentCode(),
-                "Xin chào " + request.name() + ",\n\nLịch khám " + request.appointmentCode()
-                        + " đã được xác nhận vào " + request.schedule() + ".\n\nBệnh viện An Tâm",
-                "APPOINTMENT_CONFIRMED");
+        var delivery = notifications.appointmentConfirmed(
+                request.to(), request.name(), request.appointmentCode(), request.schedule());
         return new DeliveryResponse(delivery.getId(), delivery.getStatus());
     }
 

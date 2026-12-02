@@ -26,10 +26,10 @@ class PaymentExpirationSchedulerTests {
         assertThat(statements.getAllValues())
                 .anySatisfy(sql -> assertThat(sql)
                         .contains("pa.status = 'pending'")
-                        .contains("date_add(pa.expires_at, interval 5 minute) <= current_timestamp(6)"))
+                        .contains("date_add(pa.expires_at, interval 5 minute) <= utc_timestamp(6)"))
                 .anySatisfy(sql -> assertThat(sql)
                         .contains("status = 'awaiting_payment'")
-                        .contains("date_add(slot_hold_expires_at, interval 5 minute) <= current_timestamp(6)")
+                        .contains("date_add(slot_hold_expires_at, interval 5 minute) <= utc_timestamp(6)")
                         .contains("version = version + 1"));
     }
 }

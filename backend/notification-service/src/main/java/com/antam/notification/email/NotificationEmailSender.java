@@ -35,4 +35,12 @@ public class NotificationEmailSender {
                         + " Nếu bạn không yêu cầu đổi mật khẩu, hãy bỏ qua email.\n\nBệnh viện An Tâm",
                 "PASSWORD_RESET");
     }
+
+    public EmailDelivery appointmentConfirmed(
+            String to, String name, String appointmentCode, String schedule) {
+        return emails.send(to, "Xác nhận lịch khám " + appointmentCode,
+                "Xin chào " + name + ",\n\nLịch khám " + appointmentCode
+                        + " đã được xác nhận vào " + schedule + ".\n\nBệnh viện An Tâm",
+                "APPOINTMENT_CONFIRMED");
+    }
 }

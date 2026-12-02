@@ -48,6 +48,11 @@ public class NotificationEventListener {
                         required(event.payload(), "to"),
                         required(event.payload(), "name"),
                         required(event.payload(), "url"));
+                case "APPOINTMENT_CONFIRMED" -> emails.appointmentConfirmed(
+                        required(event.payload(), "to"),
+                        required(event.payload(), "name"),
+                        required(event.payload(), "appointmentCode"),
+                        required(event.payload(), "schedule"));
                 default -> throw new AmqpRejectAndDontRequeueException(
                         "Unsupported notification event type: " + event.eventType());
             }

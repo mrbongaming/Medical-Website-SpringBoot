@@ -1,6 +1,7 @@
 package com.example.backend.payment;
 
 import com.example.backend.appointment.repository.AppointmentRepository;
+import com.example.backend.payment.message.PaymentNotificationOutboxWriter;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Map;
@@ -19,14 +20,17 @@ public class VnpayIpnController {
     private final PaymentAttemptRepository repository;
     private final AppointmentRepository appointmentRepository;
     private final VnpayPaymentGateway gateway;
+    private final PaymentNotificationOutboxWriter notifications;
 
     public VnpayIpnController(
             PaymentAttemptRepository repository,
             AppointmentRepository appointmentRepository,
-            VnpayPaymentGateway gateway) {
+            VnpayPaymentGateway gateway,
+            PaymentNotificationOutboxWriter notifications) {
         this.repository = repository;
         this.appointmentRepository = appointmentRepository;
         this.gateway = gateway;
+        this.notifications = notifications;
     }
 
     @GetMapping("/status")
@@ -78,6 +82,16 @@ public class VnpayIpnController {
                 && "00".equals(parameters.get("vnp_TransactionStatus"))) {
             attempt.markPaid(transactionId);
             appointment.confirmBookingPayment();
+            var recipient = appointment.getRecipient();
+            var patientName = recipient == null
+                    ? appointment.getBookedBy().getName()
+                    : recipient.getFullName();
+            var schedule = appointment.getAppointmentDate()
+                    + (appointment.getAppointmentTime() == null
+                            ? ""
+                            : " lúc " + appointment.getAppointmentTime());
+            notifications.appointmentConfirmed(
+                    appointment.getBookedBy().getId(), patientName, appointment.getId(), schedule);
         } else {
             attempt.markFailed(transactionId);
         }

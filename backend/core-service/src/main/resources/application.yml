@@ -4,17 +4,19 @@ spring:
   config:
     import: optional:file:.env[.properties],optional:file:../.env[.properties]
   datasource:
-    url: ${CORE_DB_URL:jdbc:mysql://127.0.0.1:3306/antam_core?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh}
+    url: ${CORE_DB_URL:jdbc:mysql://127.0.0.1:3306/antam_core?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=UTC}
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:}
     driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      connection-init-sql: "SET time_zone = '+00:00'"
   jpa:
     hibernate:
       ddl-auto: validate
     open-in-view: false
     properties:
       hibernate.dialect: ${HIBERNATE_DIALECT:org.hibernate.dialect.MariaDBDialect}
-      hibernate.jdbc.time_zone: Asia/Ho_Chi_Minh
+      hibernate.jdbc.time_zone: UTC
   jackson:
     time-zone: Asia/Ho_Chi_Minh
 

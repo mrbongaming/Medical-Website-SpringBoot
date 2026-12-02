@@ -85,7 +85,7 @@ public class AppointmentBookingService {
                     + "version = version + 1 "
                     + "where doctor_id = ? and appointment_date = ? and appointment_time = ? "
                     + "and status = 'awaiting_payment' and payment_status = 'pending' "
-                    + "and slot_hold_expires_at <= date_sub(current_timestamp(6), interval "
+                    + "and slot_hold_expires_at <= date_sub(utc_timestamp(6), interval "
                     + PaymentAttempt.CALLBACK_GRACE_MINUTES + " minute)",
                     doctorId, request.date(), request.time());
             var available = availability.preview().stream().anyMatch(day ->
@@ -109,8 +109,8 @@ public class AppointmentBookingService {
                     + "specialty_id, package_id, booking_mode, appointment_date, appointment_time, status, "
                     + "service_name, quoted_price, payment_status, prepayment_amount, slot_hold_expires_at, "
                     + "duration_minutes, notes, created_at, version) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-                    + "'awaiting_payment', ?, ?, 'pending', ?, date_add(current_timestamp(6), interval 15 minute), "
-                    + "30, ?, current_timestamp(6), 0)", id, jwt.getSubject(), request.branchId(), doctorId,
+                    + "'awaiting_payment', ?, ?, 'pending', ?, date_add(utc_timestamp(6), interval 15 minute), "
+                    + "30, ?, utc_timestamp(6), 0)", id, jwt.getSubject(), request.branchId(), doctorId,
                     department.getFirst(), request.specialtyId(), packageId, mode, request.date(), request.time(),
                     serviceName, price, price, request.notes());
         } catch (DataIntegrityViolationException conflict) {

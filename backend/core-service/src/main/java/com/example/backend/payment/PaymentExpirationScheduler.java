@@ -20,15 +20,15 @@ public class PaymentExpirationScheduler {
                 update payment_attempts pa
                 join appointments a on a.id = pa.appointment_id
                 set pa.status = 'expired',
-                    pa.updated_at = current_timestamp(6)
+                    pa.updated_at = utc_timestamp(6)
                 where pa.status = 'pending'
                   and (
                     pa.expires_at is null
-                    or date_add(pa.expires_at, interval %d minute) <= current_timestamp(6)
+                    or date_add(pa.expires_at, interval %d minute) <= utc_timestamp(6)
                     or a.status <> 'awaiting_payment'
                     or a.payment_status <> 'pending'
                     or a.slot_hold_expires_at is null
-                    or date_add(a.slot_hold_expires_at, interval %d minute) <= current_timestamp(6)
+                    or date_add(a.slot_hold_expires_at, interval %d minute) <= utc_timestamp(6)
                   )
                 """.formatted(
                 PaymentAttempt.CALLBACK_GRACE_MINUTES, PaymentAttempt.CALLBACK_GRACE_MINUTES));
@@ -41,7 +41,7 @@ public class PaymentExpirationScheduler {
                   and payment_status = 'pending'
                   and (
                     slot_hold_expires_at is null
-                    or date_add(slot_hold_expires_at, interval %d minute) <= current_timestamp(6)
+                    or date_add(slot_hold_expires_at, interval %d minute) <= utc_timestamp(6)
                   )
                 """.formatted(PaymentAttempt.CALLBACK_GRACE_MINUTES));
     }
