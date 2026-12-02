@@ -111,6 +111,10 @@ public class Appointment {
     public Integer getRating() { return rating; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
 
+    public void assignDoctor(Doctor doctor) {
+        this.doctor = doctor;
+    }
+
     public void confirmBookingPayment() {
         this.paymentStatus = "paid";
         this.status = "confirmed";

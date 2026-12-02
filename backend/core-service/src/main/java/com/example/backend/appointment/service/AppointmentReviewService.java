@@ -3,6 +3,7 @@ package com.example.backend.appointment.service;
 import com.example.backend.appointment.dto.AppointmentReviewRequest;
 import com.example.backend.appointment.entity.Appointment;
 import com.example.backend.appointment.repository.AppointmentRepository;
+import com.example.backend.doctor.repository.DoctorRepository;
 import com.example.backend.schedule.DoctorAvailabilityService;
 import com.example.backend.user.entity.UserAccount;
 import com.example.backend.user.repository.UserAccountRepository;
@@ -26,16 +27,19 @@ public class AppointmentReviewService {
     private final UserAccountRepository userAccounts;
     private final DoctorAvailabilityService availability;
     private final FacilityAvailabilityService facilities;
+    private final DoctorRepository doctors;
 
     public AppointmentReviewService(
             AppointmentRepository appointments,
             UserAccountRepository userAccounts,
             DoctorAvailabilityService availability,
-            FacilityAvailabilityService facilities) {
+            FacilityAvailabilityService facilities,
+            DoctorRepository doctors) {
         this.appointments = appointments;
         this.userAccounts = userAccounts;
         this.availability = availability;
         this.facilities = facilities;
+        this.doctors = doctors;
     }
 
     @Transactional(readOnly = true)
@@ -89,7 +93,27 @@ public class AppointmentReviewService {
             LocalTime time = "facility".equals(appointment.getBookingMode())
                     ? validateFacilityTime(appointment, request.time())
                     : null;
-            if (appointment.getDoctor() != null && "not_due".equals(appointment.getPaymentStatus())) {
+            if ("facility".equals(appointment.getBookingMode()) && appointment.getDoctor() == null) {
+                String doctorId = request.doctorId() == null ? "" : request.doctorId().trim();
+                if (doctorId.isEmpty())
+                    throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                            "Cần chọn bác sĩ trước khi xác nhận lịch.");
+                var doctor = doctors.findActiveForBooking(doctorId,
+                        appointment.getBranch().getId(), appointment.getSpecialty().getId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                                "Bác sĩ không thuộc cơ sở hoặc chuyên khoa của lịch hẹn."));
+                boolean free = availability.preview().stream().anyMatch(day ->
+                        day.doctorId().equals(doctorId)
+                                && day.date().equals(appointment.getAppointmentDate())
+                                && day.times().contains(time));
+                if (!free)
+                    throw new ResponseStatusException(HttpStatus.CONFLICT,
+                            "Bác sĩ không còn trống vào giờ này. Vui lòng chọn bác sĩ hoặc giờ khác.");
+                appointment.assignDoctor(doctor);
+            }
+            if ("doctor".equals(appointment.getBookingMode())
+                    && appointment.getDoctor() != null
+                    && "not_due".equals(appointment.getPaymentStatus())) {
                 boolean free = availability.preview().stream().anyMatch(day ->
                         day.doctorId().equals(appointment.getDoctor().getId())
                                 && day.date().equals(appointment.getAppointmentDate())

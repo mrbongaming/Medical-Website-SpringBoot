@@ -2,6 +2,7 @@ import { Field } from './Field';
 
 export function Select({
   label,
+  name,
   value,
   onChange,
   options,
@@ -15,6 +16,7 @@ export function Select({
   return (
     <Field label={label} hint={hint} error={error} required={required} optional={optional}>
       <select
+        name={name}
         value={value || ''}
         onChange={(e) => onChange(e.target.value)}
         required={required}

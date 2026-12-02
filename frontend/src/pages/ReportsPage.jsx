@@ -1,5 +1,5 @@
 import { appointmentPrice } from '../helpers/PricingHelpers';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useHospital } from '../state/context';
 import { statuses } from '../data/constants';
 import { dateKey, relativeDate, money } from '../helpers/FormatHelpers';
@@ -33,7 +33,10 @@ export default function ReportsPage() {
       ...(key === 'departmentId' ? { doctorId: '' } : {}),
     }));
   const valid = filters.from && filters.to && filters.from <= filters.to;
-  const data = valid ? report(db, user, filters) : null;
+  const data = useMemo(
+    () => (valid ? report(db, user, filters) : null),
+    [db, user, filters, valid],
+  );
   const name = (collection, id) => db[collection].find((r) => r.id === id)?.name || id;
   const fieldCollection = {
     branchId: 'branches',
@@ -96,8 +99,8 @@ export default function ReportsPage() {
               s.completed,
               s.rejected,
               s.minutes,
-              `${s.used}/${s.open}`,
-              (s.open ? (s.used * 100) / s.open : 0).toFixed(1) + '%',
+              s.open === null ? '—' : `${s.used}/${s.open}`,
+              s.open === null ? '—' : (s.open ? (s.used * 100) / s.open : 0).toFixed(1) + '%',
               money(s.paid),
             ]),
           },
@@ -351,8 +354,8 @@ export default function ReportsPage() {
           )}
           {tab === 'staff' && (
             <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-              Mỗi khung giờ dài 30 phút. Đã dùng gồm chờ duyệt, xác nhận, hoàn tất và vắng mặt. Lọc
-              trạng thái thu hẹp tử số sử dụng.
+              Mỗi khung giờ dài 30 phút. Tỷ lệ sử dụng chỉ hiện khi toàn bộ khoảng ngày nằm trong
+              lịch bác sĩ hiện có. Lọc trạng thái thu hẹp tử số sử dụng.
             </p>
           )}
           {tab === 'finance' && (

@@ -71,6 +71,10 @@ function catalogState(catalogs) {
     : 'connected';
 }
 
+function sameData(left, right) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
 function backendAppointment(item, user, db) {
   const doctor = db.doctors.find((row) => row.id === item.doctorId);
   const price = Number(item.quotedPrice || 0);
@@ -208,11 +212,13 @@ export default function HospitalProvider({ children }) {
         appointmentApi.currentUser(),
         admin ? paymentApi.reportReceipts() : Promise.resolve([]),
       ]);
-      updateDb((previous) => ({
-        ...previous,
-        appointments: rows.map((item) => backendAppointment(item, account, previous)),
-        payments: receipts.map((item) => ({ ...item, amount: Number(item.amount) })),
-      }));
+      updateDb((previous) => {
+        const appointments = rows.map((item) => backendAppointment(item, account, previous));
+        const payments = receipts.map((item) => ({ ...item, amount: Number(item.amount) }));
+        if (sameData(previous.appointments, appointments) && sameData(previous.payments, payments))
+          return previous;
+        return { ...previous, appointments, payments };
+      });
     },
     [updateDb],
   );
@@ -227,13 +233,15 @@ export default function HospitalProvider({ children }) {
           loadBackendAppointments(backendUser),
         ]);
         if (active)
-          updateDb((previous) => ({
-            ...previous,
-            schedulePreviews: schedules.map((item) => ({
+          updateDb((previous) => {
+            const schedulePreviews = schedules.map((item) => ({
               ...item,
               times: item.times.map((time) => String(time).slice(0, 5)),
-            })),
-          }));
+            }));
+            return sameData(previous.schedulePreviews, schedulePreviews)
+              ? previous
+              : { ...previous, schedulePreviews };
+          });
       } catch {
         // Keep the last loaded state until the next refresh.
       }
@@ -317,6 +325,7 @@ export default function HospitalProvider({ children }) {
         status: payload.status,
         reason: payload.reason,
         time: payload.time,
+        doctorId: payload.doctorId,
       });
       await loadBackendAppointments(backendUser);
       return;

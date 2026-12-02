@@ -6,4 +6,5 @@ import java.time.LocalTime;
 public record AppointmentReviewRequest(
         @NotBlank String status,
         String reason,
-        LocalTime time) {}
+        LocalTime time,
+        String doctorId) {}

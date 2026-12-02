@@ -5,6 +5,10 @@ import com.example.backend.appointment.entity.Appointment;
 import com.example.backend.appointment.repository.AppointmentRepository;
 import com.example.backend.schedule.DoctorAvailabilityService;
 import com.example.backend.branch.entity.Branch;
+import com.example.backend.doctor.entity.Doctor;
+import com.example.backend.doctor.repository.DoctorRepository;
+import com.example.backend.schedule.DoctorScheduleResponse;
+import com.example.backend.specialty.entity.Specialty;
 import com.example.backend.user.entity.UserAccount;
 import com.example.backend.user.repository.UserAccountRepository;
 import java.time.LocalDate;
@@ -38,12 +42,13 @@ class AppointmentReviewServiceTests {
     @Mock private UserAccountRepository userAccounts;
     @Mock private DoctorAvailabilityService availability;
     @Mock private FacilityAvailabilityService facilities;
+    @Mock private DoctorRepository doctors;
     @Mock private Jwt jwt;
     private AppointmentReviewService service;
 
     @BeforeEach
     void setUp() {
-        service = new AppointmentReviewService(appointments, userAccounts, availability, facilities);
+        service = new AppointmentReviewService(appointments, userAccounts, availability, facilities, doctors);
         when(jwt.getSubject()).thenReturn("staff-1");
         when(jwt.getClaimAsString("role")).thenReturn("STAFF");
         var reviewer = mock(UserAccount.class);
@@ -62,9 +67,16 @@ class AppointmentReviewServiceTests {
         var time = LocalTime.of(10, 0);
         when(facilities.availableTimes("branch-1", appointment.getAppointmentDate(),
                 "patient-1", "appointment-1")).thenReturn(List.of(time));
+        var doctor = mock(Doctor.class);
+        when(doctors.findActiveForBooking("doctor-1", "branch-1", "specialty-1"))
+                .thenReturn(Optional.of(doctor));
+        var date = appointment.getAppointmentDate();
+        when(availability.preview()).thenReturn(List.of(new DoctorScheduleResponse(
+                "preview-1", "branch-1", "doctor-1", date, List.of(time))));
 
-        service.review("appointment-1", new AppointmentReviewRequest("confirmed", null, time), jwt);
+        service.review("appointment-1", new AppointmentReviewRequest("confirmed", null, time, "doctor-1"), jwt);
 
+        verify(appointment).assignDoctor(doctor);
         var expiresAt = ArgumentCaptor.forClass(OffsetDateTime.class);
         verify(appointment).approveForPayment(eq("staff-1"), any(), eq(time), expiresAt.capture());
         assertThat(Duration.between(OffsetDateTime.now(), expiresAt.getValue()).toMinutes())
@@ -79,10 +91,44 @@ class AppointmentReviewServiceTests {
                 "patient-1", "appointment-1")).thenReturn(List.of());
 
         assertThatThrownBy(() -> service.review("appointment-1",
-                new AppointmentReviewRequest("confirmed", null, LocalTime.of(10, 0)), jwt))
+                new AppointmentReviewRequest("confirmed", null, LocalTime.of(10, 0), "doctor-1"), jwt))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Khung giờ tiếp nhận không còn khả dụng");
         verify(appointment, never()).approveForPayment(any(), any(), any(), any());
+    }
+
+    @Test
+    void requiresDoctorWhenApprovingFacilityAppointment() {
+        var appointment = pendingFacilityAppointment();
+        var time = LocalTime.of(10, 0);
+        when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
+        when(facilities.availableTimes("branch-1", appointment.getAppointmentDate(),
+                "patient-1", "appointment-1")).thenReturn(List.of(time));
+
+        assertThatThrownBy(() -> service.review("appointment-1",
+                new AppointmentReviewRequest("confirmed", null, time, null), jwt))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Cần chọn bác sĩ");
+        verify(appointment, never()).approveForPayment(any(), any(), any(), any());
+    }
+
+    @Test
+    void refusesDoctorWhoseSlotBecameUnavailable() {
+        var appointment = pendingFacilityAppointment();
+        var time = LocalTime.of(10, 0);
+        var doctor = mock(Doctor.class);
+        when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
+        when(facilities.availableTimes("branch-1", appointment.getAppointmentDate(),
+                "patient-1", "appointment-1")).thenReturn(List.of(time));
+        when(doctors.findActiveForBooking("doctor-1", "branch-1", "specialty-1"))
+                .thenReturn(Optional.of(doctor));
+        when(availability.preview()).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service.review("appointment-1",
+                new AppointmentReviewRequest("confirmed", null, time, "doctor-1"), jwt))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Bác sĩ không còn trống");
+        verify(appointment, never()).assignDoctor(any());
     }
 
     @Test
@@ -91,7 +137,7 @@ class AppointmentReviewServiceTests {
         when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
 
         assertThatThrownBy(() -> service.review(
-                "appointment-1", new AppointmentReviewRequest("rejected", "  ", null), jwt))
+                "appointment-1", new AppointmentReviewRequest("rejected", "  ", null, null), jwt))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("Vui lòng nhập lý do từ chối");
     }
@@ -103,7 +149,7 @@ class AppointmentReviewServiceTests {
 
         service.review(
                 "appointment-1",
-                new AppointmentReviewRequest("rejected", "  Không đủ hồ sơ  ", null),
+                new AppointmentReviewRequest("rejected", "  Không đủ hồ sơ  ", null, null),
                 jwt);
 
         verify(appointment).rejectAppointment(eq("staff-1"), any(), eq("Không đủ hồ sơ"));
@@ -118,7 +164,7 @@ class AppointmentReviewServiceTests {
                 .thenReturn(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(2));
         when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
 
-        service.review("appointment-1", new AppointmentReviewRequest("confirmed", null, null), jwt);
+        service.review("appointment-1", new AppointmentReviewRequest("confirmed", null, null, null), jwt);
 
         verify(appointment).confirmAppointment(eq("staff-1"), any(), eq(null));
         verify(appointment, never()).approveForPayment(any(), any(), any(), any());
@@ -131,7 +177,7 @@ class AppointmentReviewServiceTests {
         when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
 
         assertThatThrownBy(() -> service.review(
-                "appointment-1", new AppointmentReviewRequest("rejected", "Không đủ hồ sơ", null), jwt))
+                "appointment-1", new AppointmentReviewRequest("rejected", "Không đủ hồ sơ", null, null), jwt))
                 .isInstanceOf(ResponseStatusException.class)
                 .hasMessageContaining("chờ nhân viên xác nhận");
     }
@@ -158,6 +204,9 @@ class AppointmentReviewServiceTests {
         when(appointment.getBookedBy()).thenReturn(patient);
         when(appointment.getAppointmentDate()).thenReturn(date);
         when(patient.getId()).thenReturn("patient-1");
+        var specialty = mock(Specialty.class);
+        org.mockito.Mockito.lenient().when(appointment.getSpecialty()).thenReturn(specialty);
+        org.mockito.Mockito.lenient().when(specialty.getId()).thenReturn("specialty-1");
         return appointment;
     }
 

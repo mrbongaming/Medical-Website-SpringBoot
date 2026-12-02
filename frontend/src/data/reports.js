@@ -1,5 +1,6 @@
 import { appointmentPrice, financialBalance } from '../helpers/PricingHelpers.js';
-import { isAdmin, inBranch, scheduledSlots } from './domain.js';
+import { dateKey } from '../helpers/FormatHelpers.js';
+import { isAdmin, inBranch } from './domain.js';
 
 export function report(db, user, filters) {
   if (!isAdmin(user)) throw new Error('Không có quyền xem thống kê.');
@@ -62,13 +63,17 @@ export function report(db, user, filters) {
       'absent',
     ].map((s) => [s, appointments.filter((a) => a.status === s).length]),
   );
-  const dates = [];
-  for (
-    let cursor = new Date(`${from}T12:00:00+07:00`);
-    cursor <= new Date(`${to}T12:00:00+07:00`) && dates.length < 370;
-    cursor.setUTCDate(cursor.getUTCDate() + 1)
-  )
-    dates.push(cursor.toISOString().slice(0, 10));
+  const completePreviewRange =
+    from >= dateKey() && to <= dateKey(new Date(Date.now() + 119 * 24 * 60 * 60 * 1000));
+  const freeByDoctor = new Map();
+  if (completePreviewRange)
+    for (const preview of db.schedulePreviews) {
+      if (!period(preview.date)) continue;
+      freeByDoctor.set(
+        preview.doctorId,
+        (freeByDoctor.get(preview.doctorId) || 0) + preview.times.length,
+      );
+    }
   const staff = db.doctors
     .filter(
       (d) =>
@@ -78,7 +83,14 @@ export function report(db, user, filters) {
     )
     .map((d) => {
       const rows = appointments.filter((a) => a.doctorId === d.id);
-      const open = dates.reduce((total, date) => total + scheduledSlots(db, d.id, date).length, 0);
+      const booked = db.appointments.filter(
+        (a) =>
+          a.doctorId === d.id &&
+          period(a.date) &&
+          (['awaiting_payment', 'confirmed', 'completed', 'absent'].includes(a.status) ||
+            (a.status === 'pending' && a.paymentStatus === 'paid')),
+      ).length;
+      const open = completePreviewRange ? (freeByDoctor.get(d.id) || 0) + booked : null;
       const used = rows.filter(
         (a) =>
           ['awaiting_payment', 'confirmed', 'completed', 'absent'].includes(a.status) ||

@@ -69,6 +69,7 @@ export function AppointmentsPage() {
   const [loadingTimes, setLoadingTimes] = useState(false);
   const [timesLoadFailed, setTimesLoadFailed] = useState(false);
   const [selectedTime, setSelectedTime] = useState('');
+  const [selectedDoctorId, setSelectedDoctorId] = useState('');
   const timesRequest = useRef(0);
   const [billingId, setBillingId] = useState('');
   const [pricingId, setPricingId] = useState('');
@@ -91,6 +92,7 @@ export function AppointmentsPage() {
     setError('');
     setSuccess('');
     setSelectedTime('');
+    setSelectedDoctorId('');
     setAvailableTimes([]);
     setTimesLoadFailed(false);
     timesRequest.current += 1;
@@ -105,9 +107,10 @@ export function AppointmentsPage() {
     setLoadingTimes(true);
     setTimesLoadFailed(false);
     try {
-      const times = row.source === 'backend'
-        ? await appointmentApi.availableTimes(row.id)
-        : facilityAvailableTimes(db, row);
+      const times =
+        row.source === 'backend'
+          ? await appointmentApi.availableTimes(row.id)
+          : facilityAvailableTimes(db, row);
       if (requestId !== timesRequest.current) return;
       const options = times.map((time) => String(time).slice(0, 5));
       setAvailableTimes(options);
@@ -164,6 +167,21 @@ export function AppointmentsPage() {
         await loadAvailableTimes(action.row);
     }
   }
+  const doctorsForSelectedTime =
+    action?.type === 'confirmed' && action.row.bookingMode === 'facility'
+      ? db.doctors.filter(
+          (doctor) =>
+            doctor.active !== false &&
+            doctor.branchId === action.row.branchId &&
+            doctor.specialtyId === action.row.specialtyId &&
+            db.schedulePreviews.some(
+              (day) =>
+                day.doctorId === doctor.id &&
+                day.date === action.row.date &&
+                day.times.includes(selectedTime),
+            ),
+        )
+      : [];
   function actions(a) {
     const record = db.records.find((r) => r.appointmentId === a.id && r.finalized);
     const slotAvailable =
@@ -548,7 +566,7 @@ export function AppointmentsPage() {
               ? 'Xác nhận thu tiền mô phỏng'
               : action.type === 'confirmed'
                 ? action.row.bookingMode === 'facility'
-                  ? 'Duyệt hồ sơ & chọn giờ tiếp nhận'
+                  ? 'Duyệt hồ sơ, chọn giờ và bác sĩ'
                   : 'Duyệt hồ sơ & xác nhận lịch'
                 : 'Cập nhật lịch hẹn'
           }
@@ -573,7 +591,9 @@ export function AppointmentsPage() {
             )}
             {action.type === 'confirmed' && action.row.bookingMode === 'facility' && (
               <fieldset className="space-y-3">
-                <legend className="text-sm font-semibold text-slate-800">Giờ tiếp nhận còn trống</legend>
+                <legend className="text-sm font-semibold text-slate-800">
+                  Giờ tiếp nhận còn trống
+                </legend>
                 <p className="text-xs text-slate-500">
                   Theo giờ hoạt động của cơ sở và các lịch đã giữ chỗ. Mỗi lượt cách nhau 30 phút.
                 </p>
@@ -591,7 +611,10 @@ export function AppointmentsPage() {
                           name="time"
                           value={time}
                           checked={selectedTime === time}
-                          onChange={() => setSelectedTime(time)}
+                          onChange={() => {
+                            setSelectedTime(time);
+                            setSelectedDoctorId('');
+                          }}
                           required
                         />
                         <span className="flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 transition hover:border-sky-400 peer-checked:border-sky-600 peer-checked:bg-sky-50 peer-checked:text-sky-800 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sky-600">
@@ -606,19 +629,38 @@ export function AppointmentsPage() {
                   </p>
                 ) : (
                   <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900" role="status">
-                    Ngày này không còn giờ tiếp nhận phù hợp. Hãy từ chối yêu cầu và ghi rõ lý do để khách đặt ngày khác.
+                    Ngày này không còn giờ tiếp nhận phù hợp. Hãy từ chối yêu cầu và ghi rõ lý do để
+                    khách đặt ngày khác.
                   </p>
                 )}
                 <button
                   type="button"
                   className="text-sm font-semibold text-sky-700 hover:text-sky-900"
-                  onClick={() => { setError(''); loadAvailableTimes(action.row); }}
+                  onClick={() => {
+                    setError('');
+                    loadAvailableTimes(action.row);
+                  }}
                   disabled={loadingTimes}
                 >
                   Kiểm tra lại giờ trống
                 </button>
               </fieldset>
             )}
+            {action.type === 'confirmed' &&
+              action.row.bookingMode === 'facility' &&
+              selectedTime && (
+                <Select
+                  label="Bác sĩ còn trống vào giờ đã chọn"
+                  name="doctorId"
+                  value={selectedDoctorId}
+                  onChange={setSelectedDoctorId}
+                  options={doctorsForSelectedTime}
+                  placeholder={
+                    doctorsForSelectedTime.length ? 'Chọn bác sĩ' : 'Chưa có bác sĩ còn trống'
+                  }
+                  required
+                />
+              )}
             {['rejected', 'cancelled'].includes(action.type) && (
               <Field label="Lý do">
                 <textarea name="reason" required={action.type === 'rejected' || isAdmin(user)} />
@@ -626,7 +668,14 @@ export function AppointmentsPage() {
             )}
             <Alert error={error} />
             <button
-              disabled={action.type === 'confirmed' && action.row.bookingMode === 'facility' && (loadingTimes || !selectedTime)}
+              disabled={
+                action.type === 'confirmed' &&
+                action.row.bookingMode === 'facility' &&
+                (loadingTimes ||
+                  !selectedTime ||
+                  !selectedDoctorId ||
+                  !doctorsForSelectedTime.some((doctor) => doctor.id === selectedDoctorId))
+              }
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:pointer-events-none disabled:opacity-50"
             >
               Xác nhận
