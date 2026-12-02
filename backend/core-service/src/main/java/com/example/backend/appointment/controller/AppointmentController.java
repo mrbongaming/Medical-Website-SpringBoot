@@ -28,7 +28,7 @@ public class AppointmentController {
     @GetMapping
     public List<AppointmentResponse> currentUserAppointments(
             @AuthenticationPrincipal Jwt jwt) {
-        return service.forUser(jwt.getSubject());
+        return service.forUser(jwt.getSubject(), jwt.getClaimAsString("role"));
     }
 
     @PostMapping

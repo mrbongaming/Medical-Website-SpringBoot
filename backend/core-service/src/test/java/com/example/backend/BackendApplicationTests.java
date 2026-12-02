@@ -11,6 +11,7 @@ import com.example.backend.payment.PaymentAttemptRepository;
 import com.example.backend.schedule.DoctorAvailabilityRuleRepository;
 import com.example.backend.schedule.DoctorScheduleExceptionRepository;
 import com.example.backend.specialty.repository.SpecialtyRepository;
+import com.example.backend.user.repository.UserAccountRepository;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -44,6 +45,7 @@ class BackendApplicationTests {
     @MockitoBean AppointmentRepository appointmentRepository;
     @MockitoBean MedicineRepository medicineRepository;
     @MockitoBean PaymentAttemptRepository paymentAttemptRepository;
+    @MockitoBean UserAccountRepository userAccountRepository;
     @MockitoBean DoctorAvailabilityRuleRepository doctorAvailabilityRuleRepository;
     @MockitoBean DoctorScheduleExceptionRepository doctorScheduleExceptionRepository;
     @MockitoBean JdbcTemplate jdbcTemplate;

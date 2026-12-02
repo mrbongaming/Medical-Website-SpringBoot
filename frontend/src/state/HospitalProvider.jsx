@@ -68,12 +68,12 @@ function backendAppointment(item, user, db) {
   const price = Number(item.quotedPrice || 0);
   return {
     id: item.id,
-    patientId: user.id,
-    patientName: user.name,
-    phone: user.phone || '',
+    patientId: item.patientId || user.id,
+    patientName: item.patientName || user.name,
+    phone: item.phone || user.phone || '',
     branchId: item.branchId,
     doctorId: item.doctorId || '',
-    departmentId: doctor?.departmentId || '',
+    departmentId: item.departmentId || doctor?.departmentId || '',
     specialtyId: item.specialtyId,
     packageId: item.packageId || '',
     bookingMode: String(item.bookingMode || 'doctor').toLowerCase(),

@@ -16,8 +16,39 @@ public interface AppointmentRepository extends JpaRepository<Appointment, String
     @Query("select appointment from Appointment appointment where appointment.id = :id")
     Optional<Appointment> findByIdForUpdate(@Param("id") String id);
 
-    @EntityGraph(attributePaths = {"bookedBy", "branch", "doctor", "department", "specialty", "examPackage"})
+    @EntityGraph(attributePaths = {
+        "bookedBy", "branch", "doctor", "department", "specialty", "examPackage", "recipient"
+    })
     List<Appointment> findAllByBookedByIdOrderByAppointmentDateDescAppointmentTimeDesc(String userId);
+
+    @EntityGraph(attributePaths = {
+        "bookedBy", "branch", "doctor", "department", "specialty", "examPackage", "recipient"
+    })
+    @Query("""
+            select appointment from Appointment appointment
+            where appointment.branch.id = :branchId
+            order by appointment.appointmentDate desc, appointment.appointmentTime desc
+            """)
+    List<Appointment> findAllForBranch(@Param("branchId") String branchId);
+
+    @EntityGraph(attributePaths = {
+        "bookedBy", "branch", "doctor", "department", "specialty", "examPackage", "recipient"
+    })
+    @Query("""
+            select appointment from Appointment appointment
+            where appointment.doctor.id = :doctorId
+            order by appointment.appointmentDate desc, appointment.appointmentTime desc
+            """)
+    List<Appointment> findAllForDoctor(@Param("doctorId") String doctorId);
+
+    @EntityGraph(attributePaths = {
+        "bookedBy", "branch", "doctor", "department", "specialty", "examPackage", "recipient"
+    })
+    @Query("""
+            select appointment from Appointment appointment
+            order by appointment.appointmentDate desc, appointment.appointmentTime desc
+            """)
+    List<Appointment> findAllForAdministrators();
 
     @EntityGraph(attributePaths = {"doctor"})
     List<Appointment> findAllByAppointmentDateBetweenAndDoctorIsNotNull(LocalDate from, LocalDate to);

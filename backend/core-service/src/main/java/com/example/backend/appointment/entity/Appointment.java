@@ -12,6 +12,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.math.BigDecimal;
@@ -29,6 +30,7 @@ public class Appointment {
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "department_id") private Department department;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "specialty_id") private Specialty specialty;
     @ManyToOne(fetch = FetchType.LAZY) @JoinColumn(name = "package_id") private ExamPackage examPackage;
+    @OneToOne(mappedBy = "appointment", fetch = FetchType.LAZY) private AppointmentRecipient recipient;
     @Column(name = "booking_mode") private String bookingMode;
     @Column(name = "appointment_date") private LocalDate appointmentDate;
     @Column(name = "appointment_time") private LocalTime appointmentTime;
@@ -56,6 +58,7 @@ public class Appointment {
     public Department getDepartment() { return department; }
     public Specialty getSpecialty() { return specialty; }
     public ExamPackage getExamPackage() { return examPackage; }
+    public AppointmentRecipient getRecipient() { return recipient; }
     public String getBookingMode() { return bookingMode; }
     public LocalDate getAppointmentDate() { return appointmentDate; }
     public LocalTime getAppointmentTime() { return appointmentTime; }

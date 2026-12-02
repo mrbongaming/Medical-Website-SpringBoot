@@ -28,9 +28,10 @@ public class ProfileController {
     public Profile get(@AuthenticationPrincipal Jwt jwt) {
         ensureAccount(jwt);
         return jdbc.queryForObject(
-                "select name, phone, birth_date, address from user_accounts where id = ?",
+                "select name, phone, birth_date, address, branch_id, doctor_id from user_accounts where id = ?",
                 (rs, row) -> new Profile(rs.getString("name"), rs.getString("phone"),
-                        rs.getObject("birth_date", LocalDate.class), rs.getString("address")),
+                        rs.getObject("birth_date", LocalDate.class), rs.getString("address"),
+                        rs.getString("branch_id"), rs.getString("doctor_id")),
                 jwt.getSubject());
     }
 
@@ -65,5 +66,6 @@ public class ProfileController {
                 jwt.getSubject(), jwt.getClaimAsString("name"), role);
     }
 
-    public record Profile(String name, String phone, LocalDate birthDate, String address) {}
+    public record Profile(
+            String name, String phone, LocalDate birthDate, String address, String branchId, String doctorId) {}
 }

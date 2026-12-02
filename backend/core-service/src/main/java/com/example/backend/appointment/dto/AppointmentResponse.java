@@ -7,8 +7,12 @@ import java.time.LocalTime;
 
 public record AppointmentResponse(
         String id,
+        String patientId,
+        String patientName,
+        String phone,
         String branchId,
         String doctorId,
+        String departmentId,
         String specialtyId,
         String packageId,
         String bookingMode,
@@ -21,10 +25,16 @@ public record AppointmentResponse(
         BigDecimal prepaymentAmount) {
 
     public static AppointmentResponse from(Appointment appointment) {
+        var recipient = appointment.getRecipient();
+        var patient = appointment.getBookedBy();
         return new AppointmentResponse(
                 appointment.getId(),
+                patient.getId(),
+                recipient == null ? patient.getName() : recipient.getFullName(),
+                recipient == null ? patient.getPhone() : recipient.getPhone(),
                 appointment.getBranch().getId(),
                 appointment.getDoctor() == null ? null : appointment.getDoctor().getId(),
+                appointment.getDepartment().getId(),
                 appointment.getSpecialty().getId(),
                 appointment.getExamPackage() == null ? null : appointment.getExamPackage().getId(),
                 appointment.getBookingMode(),
