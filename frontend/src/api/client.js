@@ -157,11 +157,14 @@ export const publicApi = {
 
 export const appointmentApi = {
   currentUser: () => request('/api/appointments'),
+  createDemoExamination: () => request('/api/appointments/demo-examination', { method: 'POST' }),
   availableDates: (branchId, patientId) =>
-    request(`/api/appointments/available-dates?${new URLSearchParams({
-      branchId,
-      ...(patientId ? { patientId } : {}),
-    })}`),
+    request(
+      `/api/appointments/available-dates?${new URLSearchParams({
+        branchId,
+        ...(patientId ? { patientId } : {}),
+      })}`,
+    ),
   availableTimes: (id) => request(`/api/appointments/${encodeURIComponent(id)}/available-times`),
   lookupPatient: (phone) =>
     request(`/api/appointments/patients/lookup?phone=${encodeURIComponent(phone)}`),
@@ -179,6 +182,15 @@ export const appointmentApi = {
     request(`/api/appointments/${encodeURIComponent(id)}/cancel`, {
       method: 'PATCH',
       body: JSON.stringify({ reason }),
+    }),
+};
+
+export const medicalRecordApi = {
+  currentUser: () => request('/api/medical-records'),
+  save: (appointmentId, payload) =>
+    request(`/api/medical-records/appointment/${encodeURIComponent(appointmentId)}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
     }),
 };
 

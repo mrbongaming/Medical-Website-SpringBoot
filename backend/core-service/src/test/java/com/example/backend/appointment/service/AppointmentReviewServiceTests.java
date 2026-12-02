@@ -45,19 +45,20 @@ class AppointmentReviewServiceTests {
     @Mock private DoctorRepository doctors;
     @Mock private Jwt jwt;
     private AppointmentReviewService service;
+    private UserAccount reviewer;
 
     @BeforeEach
     void setUp() {
         service = new AppointmentReviewService(appointments, userAccounts, availability, facilities, doctors);
         when(jwt.getSubject()).thenReturn("staff-1");
         when(jwt.getClaimAsString("role")).thenReturn("STAFF");
-        var reviewer = mock(UserAccount.class);
+        reviewer = mock(UserAccount.class);
         var reviewerBranch = mock(Branch.class);
         when(userAccounts.findById("staff-1")).thenReturn(Optional.of(reviewer));
         when(reviewer.isActive()).thenReturn(true);
-        when(reviewer.getRole()).thenReturn("staff");
-        when(reviewer.getBranch()).thenReturn(reviewerBranch);
-        when(reviewerBranch.getId()).thenReturn("branch-1");
+        org.mockito.Mockito.lenient().when(reviewer.getRole()).thenReturn("staff");
+        org.mockito.Mockito.lenient().when(reviewer.getBranch()).thenReturn(reviewerBranch);
+        org.mockito.Mockito.lenient().when(reviewerBranch.getId()).thenReturn("branch-1");
     }
 
     @Test
@@ -193,6 +194,21 @@ class AppointmentReviewServiceTests {
         service.cancel("appointment-1", "  Khách đổi lịch  ", jwt);
 
         verify(appointment).cancel("Khách đổi lịch");
+    }
+
+    @Test
+    void repeatedPatientCancellationIsSuccessfulWithoutChangingAppointmentAgain() {
+        var appointment = mock(Appointment.class);
+        when(jwt.getClaimAsString("role")).thenReturn("PATIENT");
+        when(reviewer.getRole()).thenReturn("patient");
+        when(appointment.getBookedBy()).thenReturn(reviewer);
+        when(reviewer.getId()).thenReturn("staff-1");
+        when(appointment.getStatus()).thenReturn("cancelled");
+        when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
+
+        service.cancel("appointment-1", "", jwt);
+
+        verify(appointment, never()).cancel(any());
     }
 
     private Appointment pendingFacilityAppointment() {

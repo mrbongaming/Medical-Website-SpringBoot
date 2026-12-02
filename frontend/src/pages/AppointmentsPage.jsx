@@ -53,7 +53,7 @@ function AppointmentAmount({ db, appointment }) {
 }
 
 export function AppointmentsPage() {
-  const { db, user, dispatch } = useHospital();
+  const { db, user, dispatch, createDemoExamination } = useHospital();
   const patient = user.role === 'patient';
   const doctor = user.role === 'doctor';
   const receptionist = user.role === 'staff' || isAdmin(user);
@@ -71,6 +71,10 @@ export function AppointmentsPage() {
   const [selectedTime, setSelectedTime] = useState('');
   const [selectedDoctorId, setSelectedDoctorId] = useState('');
   const timesRequest = useRef(0);
+  const submittingRef = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [creatingDemo, setCreatingDemo] = useState(false);
+  const [demoId, setDemoId] = useState('');
   const [billingId, setBillingId] = useState('');
   const [pricingId, setPricingId] = useState('');
   const [payingId, setPayingId] = useState('');
@@ -144,20 +148,50 @@ export function AppointmentsPage() {
       setPayingId('');
     }
   }
+  async function createDemo() {
+    if (creatingDemo) return;
+    setCreatingDemo(true);
+    setError('');
+    setSuccess('');
+    setDemoId('');
+    try {
+      const result = await createDemoExamination();
+      setDate(dateKey());
+      setStatus('');
+      setQuery('');
+      setDemoId(result.id);
+      setSuccess(
+        result.refreshFailed
+          ? 'Đã tạo ca khám mẫu. Danh sách chưa tải lại được; vui lòng thử lại sau.'
+          : 'Đã tạo ca khám mẫu hôm nay. Bạn có thể mở để thực hành khám.',
+      );
+    } catch (caught) {
+      setError(caught.message);
+    } finally {
+      setCreatingDemo(false);
+    }
+  }
   async function submit(e) {
     e.preventDefault();
+    if (submittingRef.current) return;
+    submittingRef.current = true;
+    setSubmitting(true);
     try {
-      await dispatch(action.type === 'pay' ? 'pay' : 'appointment', {
+      const result = await dispatch(action.type === 'pay' ? 'pay' : 'appointment', {
         id: action.row.id,
         status: action.type,
         ...Object.fromEntries(new FormData(e.currentTarget)),
       });
       setSuccess(
-        action.type === 'pay'
-          ? 'Đã ghi nhận thu tiền mô phỏng.'
+        action.type === 'cancelled' && result?.refreshFailed
+          ? 'Lịch đã được hủy. Danh sách chưa tải lại được; vui lòng kiểm tra lại sau.'
           : action.type === 'cancelled' && action.row.paymentStatus === 'paid'
-            ? 'Đã hủy lịch. Khoản đã thanh toán đang chờ xử lý hoàn tiền.'
-            : 'Đã cập nhật lịch hẹn.',
+            ? 'Lịch đã được hủy. Khoản đã thanh toán đang chờ xử lý hoàn tiền.'
+            : action.type === 'cancelled'
+              ? 'Lịch đã được hủy.'
+              : action.type === 'pay'
+                ? 'Đã ghi nhận thu tiền mô phỏng.'
+                : 'Đã cập nhật lịch hẹn.',
       );
       setError('');
       closeAction();
@@ -165,6 +199,9 @@ export function AppointmentsPage() {
       setError(e.message);
       if (action.type === 'confirmed' && action.row.bookingMode === 'facility')
         await loadAvailableTimes(action.row);
+    } finally {
+      submittingRef.current = false;
+      setSubmitting(false);
     }
   }
   const doctorsForSelectedTime =
@@ -312,6 +349,26 @@ export function AppointmentsPage() {
           </Link>
         )}
       </PageTitle>
+      {doctor && (
+        <div className="mb-5 flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={createDemo}
+            disabled={creatingDemo}
+            className="inline-flex min-h-10 items-center rounded-lg border border-emerald-300 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-800 transition-colors hover:border-emerald-500 hover:bg-emerald-100 hover:text-emerald-950 disabled:opacity-50"
+          >
+            {creatingDemo ? 'Đang tạo ca mẫu…' : '+ Tạo ca khám mẫu hôm nay'}
+          </button>
+          {demoId && (
+            <Link
+              className="font-semibold text-sky-700 hover:text-sky-900"
+              to={'/bac-si-lam-viec/kham/' + demoId}
+            >
+              Mở ca khám mẫu →
+            </Link>
+          )}
+        </div>
+      )}
       {patient && (
         <div className="flex gap-2 overflow-x-auto border-b border-slate-200 pb-px [&>button]:min-h-11 [&>button]:shrink-0 [&>button]:border-b-2 [&>button]:border-transparent [&>button]:px-4 [&>button]:font-semibold [&>button]:text-slate-500">
           <button
@@ -331,25 +388,34 @@ export function AppointmentsPage() {
       {doctor && (
         <div className="flex flex-wrap items-center gap-2">
           <button
-            className="inline-flex min-h-9 items-center justify-center rounded-lg bg-sky-100 px-4 py-2 text-sm font-semibold text-sky-800 hover:bg-sky-200"
-            onClick={() => setDate(dateKey())}
+            aria-pressed={date === dateKey() && status === ''}
+            className={`inline-flex min-h-9 items-center justify-center rounded-lg border px-4 py-2 text-sm font-semibold transition-colors hover:border-sky-500 hover:bg-sky-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${date === dateKey() && status === '' ? 'border-sky-600 bg-sky-100 text-sky-800' : 'border-slate-300 bg-white text-slate-700'}`}
+            onClick={() => {
+              setDate(dateKey());
+              setStatus('');
+              setQuery('');
+            }}
           >
             Hôm nay
           </button>
           <button
-            className="inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-sky-800 hover:bg-sky-50"
+            aria-pressed={date === '' && status === 'pending'}
+            className={`inline-flex min-h-9 items-center justify-center rounded-lg border px-4 py-2 text-sm font-semibold transition-colors hover:border-sky-500 hover:bg-sky-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${date === '' && status === 'pending' ? 'border-sky-600 bg-sky-100 text-sky-800' : 'border-slate-300 bg-white text-slate-700'}`}
             onClick={() => {
               setDate('');
               setStatus('pending');
+              setQuery('');
             }}
           >
             Yêu cầu chờ duyệt
           </button>
           <button
-            className="inline-flex min-h-9 items-center justify-center rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-sky-800 hover:bg-sky-50"
+            aria-pressed={date === '' && status === ''}
+            className={`inline-flex min-h-9 items-center justify-center rounded-lg border px-4 py-2 text-sm font-semibold transition-colors hover:border-sky-500 hover:bg-sky-600 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${date === '' && status === '' ? 'border-sky-600 bg-sky-100 text-sky-800' : 'border-slate-300 bg-white text-slate-700'}`}
             onClick={() => {
               setDate('');
               setStatus('');
+              setQuery('');
             }}
           >
             Tất cả lịch
@@ -669,12 +735,13 @@ export function AppointmentsPage() {
             <Alert error={error} />
             <button
               disabled={
-                action.type === 'confirmed' &&
-                action.row.bookingMode === 'facility' &&
-                (loadingTimes ||
-                  !selectedTime ||
-                  !selectedDoctorId ||
-                  !doctorsForSelectedTime.some((doctor) => doctor.id === selectedDoctorId))
+                submitting ||
+                (action.type === 'confirmed' &&
+                  action.row.bookingMode === 'facility' &&
+                  (loadingTimes ||
+                    !selectedTime ||
+                    !selectedDoctorId ||
+                    !doctorsForSelectedTime.some((doctor) => doctor.id === selectedDoctorId)))
               }
               className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:pointer-events-none disabled:opacity-50"
             >

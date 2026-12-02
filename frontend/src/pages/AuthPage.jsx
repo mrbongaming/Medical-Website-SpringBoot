@@ -1,28 +1,19 @@
 import { useState } from 'react';
-import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { authApi, setAccessToken } from '../api/client';
 import { useHospital } from '../state/context';
 import { Alert } from '../components/Alert';
 import { Field } from '../components/Field';
 import { Button } from '../components/Button';
-import { roleWorkspacePath } from '../helpers/StaffHelpers';
 
 export function AuthPage() {
   const { login, register, apiState } = useHospital();
   const navigate = useNavigate();
   const location = useLocation();
-  const [params] = useSearchParams();
   const [mode, setMode] = useState('login');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-
-  function destination(account) {
-    const target = params.get('next');
-    return target?.startsWith('/') && !target.startsWith('//')
-      ? target
-      : roleWorkspacePath(account?.role);
-  }
 
   async function submit(event) {
     event.preventDefault();
@@ -42,7 +33,7 @@ export function AuthPage() {
         navigate('/xac-minh-email', { state: { message: response.message } });
       } else {
         const account = await login({ email: fields.email, password: fields.password });
-        navigate(account.emailVerified ? destination(account) : '/xac-minh-email');
+        navigate(account.emailVerified ? '/' : '/xac-minh-email', { replace: true });
       }
     } catch (caught) {
       setError(caught.message);

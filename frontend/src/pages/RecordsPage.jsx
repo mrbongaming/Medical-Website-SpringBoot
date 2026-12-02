@@ -15,7 +15,7 @@ import { usePagination } from '../hooks/usePagination';
 import { formatDate, name, recordBase } from '../helpers/ClinicalHelpers';
 
 export function RecordsPage() {
-  const { db, user } = useHospital();
+  const { db, user, recordsState, recordsError, refreshRecords } = useHospital();
   const [params, setParams] = useSearchParams();
   const patientId = params.get('patientId') || '';
   const [branchId, setBranchId] = useState('');
@@ -23,7 +23,11 @@ export function RecordsPage() {
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const all = accessibleRecords(db, user);
-  const patients = db.users.filter((u) => all.some((r) => r.patientId === u.id));
+  const patients = [
+    ...new Map(
+      all.map((r) => [r.patientId, { id: r.patientId, name: r.patientName || r.patientId }]),
+    ).values(),
+  ];
   const valid = !from || !to || from <= to;
   const rows = valid
     ? all
@@ -87,6 +91,13 @@ export function RecordsPage() {
         </Field>
       </FilterPanel>
       {!valid && <Alert error="Ngày bắt đầu không được sau ngày kết thúc." />}
+      {recordsError && <Alert error={`Không tải được hồ sơ bệnh án: ${recordsError}`} />}
+      {recordsState === 'loading' && <p role="status">Đang tải hồ sơ bệnh án…</p>}
+      {recordsState === 'error' && (
+        <button type="button" className="font-semibold text-sky-700" onClick={refreshRecords}>
+          Tải lại hồ sơ
+        </button>
+      )}
       <p className="text-slate-500">{rows.length} hồ sơ · Mới nhất trước</p>
       <div className="space-y-0">
         {pages.pageItems.map((r) => (
@@ -106,7 +117,7 @@ export function RecordsPage() {
               </div>
               <h2>
                 {user.role === 'doctor'
-                  ? name(db, 'users', r.patientId)
+                  ? r.patientName || r.patientId
                   : r.diagnosis || 'Kết quả khám'}
               </h2>
               <p>
@@ -136,7 +147,9 @@ export function RecordsPage() {
         total={rows.length}
         onPage={pages.setPage}
       />
-      {!rows.length && valid && <Empty text="Chưa có hồ sơ khám phù hợp." />}
+      {!rows.length && valid && recordsState === 'ready' && (
+        <Empty text="Chưa có hồ sơ khám phù hợp." />
+      )}
     </div>
   );
 }

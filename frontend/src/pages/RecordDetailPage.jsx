@@ -9,13 +9,21 @@ import { formatDate, name, recordBase } from '../helpers/ClinicalHelpers';
 import { RecordSections } from './RecordSections';
 
 export function RecordDetailPage() {
-  const { db, user } = useHospital();
+  const { db, user, recordsState, recordsError } = useHospital();
   const { recordId } = useParams();
   const record = accessibleRecords(db, user).find((r) => r.id === recordId);
   if (!record)
     return (
       <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 min-h-[55vh] py-10 sm:py-14">
-        <Empty text="Không tìm thấy hồ sơ hoặc bạn không có quyền xem." />
+        <Empty
+          text={
+            recordsState === 'loading'
+              ? 'Đang tải hồ sơ bệnh án…'
+              : recordsError
+                ? `Không tải được hồ sơ: ${recordsError}`
+                : 'Không tìm thấy hồ sơ hoặc bạn không có quyền xem.'
+          }
+        />
         <Link
           className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:pointer-events-none disabled:opacity-50"
           to={recordBase(user)}
@@ -61,7 +69,7 @@ export function RecordDetailPage() {
           <h2>Thông tin buổi khám</h2>
           <dl className="grid gap-x-4 gap-y-3 text-sm sm:grid-cols-[8rem_minmax(0,1fr)] [&_dt]:text-slate-500 [&_dd]:m-0 [&_dd]:min-w-0 [&_dd]:break-words [&_dd]:font-semibold [&_dd]:text-slate-800 sm:[&_dd]:text-right">
             <dt>Người khám</dt>
-            <dd>{name(db, 'users', record.patientId)}</dd>
+            <dd>{record.patientName || record.patientId}</dd>
             <dt>Bác sĩ</dt>
             <dd>{name(db, 'doctors', record.doctorId)}</dd>
             <dt>Cơ sở</dt>

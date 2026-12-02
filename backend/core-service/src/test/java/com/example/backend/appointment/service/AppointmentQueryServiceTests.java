@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -21,6 +22,7 @@ import static org.mockito.Mockito.when;
 class AppointmentQueryServiceTests {
     @Mock private AppointmentRepository appointments;
     @Mock private UserAccountRepository userAccounts;
+    @Mock private JdbcTemplate jdbc;
 
     @Test
     void staffAppointmentsAreLoadedForTheStaffMembersAssignedBranch() {
@@ -33,7 +35,7 @@ class AppointmentQueryServiceTests {
         when(branch.getId()).thenReturn("branch-1");
         when(appointments.findAllForBranch("branch-1")).thenReturn(List.of());
 
-        var result = new AppointmentQueryService(appointments, userAccounts).forUser("staff-1", "STAFF");
+        var result = new AppointmentQueryService(appointments, userAccounts, jdbc).forUser("staff-1", "STAFF");
 
         assertThat(result).isEmpty();
         verify(appointments).findAllForBranch("branch-1");
@@ -48,7 +50,7 @@ class AppointmentQueryServiceTests {
         when(staff.getRole()).thenReturn("staff");
 
         org.assertj.core.api.Assertions.assertThatThrownBy(() ->
-                new AppointmentQueryService(appointments, userAccounts).forUser("staff-1", "PATIENT"))
+                new AppointmentQueryService(appointments, userAccounts, jdbc).forUser("staff-1", "PATIENT"))
                 .isInstanceOf(org.springframework.web.server.ResponseStatusException.class);
         verify(appointments, never()).findAllByBookedByIdOrderByAppointmentDateDescAppointmentTimeDesc("staff-1");
     }

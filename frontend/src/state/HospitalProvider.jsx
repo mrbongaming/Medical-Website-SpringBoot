@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   appointmentApi,
+  medicalRecordApi,
   authApi,
   paymentApi,
   profileApi,
@@ -117,6 +118,7 @@ function backendAppointment(item, user, db) {
       promotion: null,
       estimate: calculatePrice(items, insurance),
       finalized: null,
+      receivedAt: item.receivedAt || '',
       settledAt: '',
       settlementId: '',
       legacy: false,
@@ -130,6 +132,8 @@ export default function HospitalProvider({ children }) {
   const [authReady, setAuthReady] = useState(false);
   const [apiState, setApiState] = useState('connecting');
   const [apiError, setApiError] = useState('');
+  const [recordsState, setRecordsState] = useState('loading');
+  const [recordsError, setRecordsError] = useState('');
   const [toasts, setToasts] = useState([]);
   const toastId = useRef(0);
   const lastToast = useRef({ type: '', message: '', at: 0 });
@@ -223,6 +227,25 @@ export default function HospitalProvider({ children }) {
     [updateDb],
   );
 
+  const loadBackendRecords = useCallback(
+    async (account) => {
+      if (!['patient', 'doctor'].includes(account.role)) return;
+      try {
+        const records = await medicalRecordApi.currentUser();
+        updateDb((previous) =>
+          sameData(previous.records, records) ? previous : { ...previous, records },
+        );
+        setRecordsError('');
+        setRecordsState('ready');
+      } catch (error) {
+        setRecordsError(error.message);
+        setRecordsState('error');
+        throw error;
+      }
+    },
+    [updateDb],
+  );
+
   useEffect(() => {
     if (!backendUser) return undefined;
     let active = true;
@@ -263,14 +286,17 @@ export default function HospitalProvider({ children }) {
         setApiError(error.message);
       }
       setBackendUser(account);
+      setRecordsState('loading');
+      setRecordsError('');
+      updateDb((previous) => ({ ...previous, records: [] }));
       try {
-        await loadBackendAppointments(account);
+        await Promise.all([loadBackendAppointments(account), loadBackendRecords(account)]);
       } catch (error) {
         setApiError(error.message);
       }
       return account;
     },
-    [loadBackendAppointments],
+    [loadBackendAppointments, loadBackendRecords, updateDb],
   );
 
   useEffect(() => {
@@ -332,8 +358,29 @@ export default function HospitalProvider({ children }) {
     }
     if (type === 'appointment' && payload.status === 'cancelled') {
       await appointmentApi.cancel(payload.id, payload.reason);
-      await loadBackendAppointments(backendUser);
-      return;
+      try {
+        await loadBackendAppointments(backendUser);
+        return { refreshFailed: false };
+      } catch (error) {
+        setApiError(error.message);
+        return { refreshFailed: true };
+      }
+    }
+    if (type === 'record') {
+      await medicalRecordApi.save(payload.appointmentId, {
+        symptoms: payload.symptoms,
+        diagnosis: payload.diagnosis,
+        notes: payload.notes,
+        followUp: payload.followUp || null,
+        finalized: payload.finalized,
+      });
+      try {
+        await Promise.all([loadBackendRecords(backendUser), loadBackendAppointments(backendUser)]);
+        return { refreshFailed: false };
+      } catch (error) {
+        setApiError(error.message);
+        return { refreshFailed: true };
+      }
     }
     void type;
     void payload;
@@ -351,6 +398,18 @@ export default function HospitalProvider({ children }) {
       setApiError(error.message);
     }
     return result.id;
+  }
+
+  async function createDemoExamination() {
+    if (backendUser?.role !== 'doctor') throw new Error('Chỉ bác sĩ được tạo ca khám mẫu.');
+    const result = await appointmentApi.createDemoExamination();
+    try {
+      await Promise.all([loadBackendAppointments(backendUser), loadBackendRecords(backendUser)]);
+      return { id: result.id, refreshFailed: false };
+    } catch (error) {
+      setApiError(error.message);
+      return { id: result.id, refreshFailed: true };
+    }
   }
 
   async function lookupPatient(phone) {
@@ -393,6 +452,7 @@ export default function HospitalProvider({ children }) {
         updateDb((previous) => ({
           ...previous,
           appointments: [],
+          records: [],
           payments: [],
         }));
       }
@@ -404,6 +464,10 @@ export default function HospitalProvider({ children }) {
     <HospitalContext.Provider
       value={{
         db: visibleDb,
+        recordsState,
+        recordsError,
+        refreshRecords: () => backendUser && loadBackendRecords(backendUser).catch(() => {}),
+        createDemoExamination,
         user,
         dispatch,
         login,

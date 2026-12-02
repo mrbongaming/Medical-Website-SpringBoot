@@ -64,7 +64,7 @@ export function RecordEditor({ appointment }) {
     try {
       const finalized = e.nativeEvent.submitter?.value === 'complete';
       allowNavigation.current = finalized;
-      await dispatch('record', {
+      const result = await dispatch('record', {
         ...Object.fromEntries(new FormData(e.currentTarget)),
         appointmentId: appointment.id,
         finalized,
@@ -75,8 +75,15 @@ export function RecordEditor({ appointment }) {
       });
       setDirty(false);
       setError('');
-      setSuccess('Đã lưu bản nháp.');
-      if (finalized) navigate('/bac-si-lam-viec/ho-so?patientId=' + appointment.patientId);
+      setSuccess(
+        result?.refreshFailed
+          ? 'Đã lưu hồ sơ, nhưng chưa tải lại được dữ liệu. Hãy tải lại trang để xem cập nhật.'
+          : finalized
+            ? 'Đã hoàn tất hồ sơ.'
+            : 'Đã lưu bản nháp.',
+      );
+      if (finalized && !result?.refreshFailed)
+        navigate('/bac-si-lam-viec/ho-so?patientId=' + appointment.patientId);
     } catch (e) {
       allowNavigation.current = false;
       setError(e.message);
@@ -135,25 +142,29 @@ export function RecordEditor({ appointment }) {
                 min={appointment.date}
               />
             </Field>
-            <ServiceEditor
-              savedItems={appointment.billing.items}
-              catalog={db.serviceCatalog}
-              value={services}
-              onChange={setServices}
-              reason={serviceReason}
-              onReason={setServiceReason}
-            />
-            <PrescriptionEditor
-              db={db}
-              branchId={appointment.branchId}
-              value={prescription}
-              onChange={(value) => {
-                setPrescription(value);
-                setDirty(true);
-                setSuccess('');
-              }}
-            />
-            {!!prescription.length && (
+            {appointment.source !== 'backend' && (
+              <ServiceEditor
+                savedItems={appointment.billing.items}
+                catalog={db.serviceCatalog}
+                value={services}
+                onChange={setServices}
+                reason={serviceReason}
+                onReason={setServiceReason}
+              />
+            )}
+            {appointment.source !== 'backend' && (
+              <PrescriptionEditor
+                db={db}
+                branchId={appointment.branchId}
+                value={prescription}
+                onChange={(value) => {
+                  setPrescription(value);
+                  setDirty(true);
+                  setSuccess('');
+                }}
+              />
+            )}
+            {appointment.source !== 'backend' && !!prescription.length && (
               <Field label="Nơi dự kiến mua thuốc">
                 <select
                   value={purchaseChoice}

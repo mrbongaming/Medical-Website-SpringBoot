@@ -16,7 +16,7 @@ export function OAuthCallbackPage() {
       return;
     }
     if (!authReady) return;
-    navigate(user ? '/lich-hen' : '/dang-nhap', { replace: true });
+    navigate(user ? '/' : '/dang-nhap', { replace: true });
   }, [authReady, navigate, user]);
 
   return (

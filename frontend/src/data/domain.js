@@ -151,8 +151,7 @@ export function scopedAppointments(db, user) {
       ? a.patientId === user.id
       : user?.role === 'doctor'
         ? a.doctorId === user.doctorId &&
-          a.branchId === user.branchId &&
-          !['awaiting_payment', 'pending'].includes(a.status)
+          a.branchId === user.branchId
         : user?.role === 'staff'
           ? a.branchId === user.branchId
           : isAdmin(user) && inBranch(user, a.branchId),

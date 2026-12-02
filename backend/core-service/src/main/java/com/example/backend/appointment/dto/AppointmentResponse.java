@@ -3,6 +3,7 @@ package com.example.backend.appointment.dto;
 import com.example.backend.appointment.entity.Appointment;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
 
@@ -25,9 +26,10 @@ public record AppointmentResponse(
         String paymentStatus,
         BigDecimal prepaymentAmount,
         OffsetDateTime slotHoldExpiresAt,
-        String reason) {
+        String reason,
+        LocalDateTime receivedAt) {
 
-    public static AppointmentResponse from(Appointment appointment) {
+    public static AppointmentResponse from(Appointment appointment, LocalDateTime receivedAt) {
         var recipient = appointment.getRecipient();
         var patient = appointment.getBookedBy();
         return new AppointmentResponse(
@@ -49,6 +51,7 @@ public record AppointmentResponse(
                 appointment.getPaymentStatus(),
                 appointment.getPrepaymentAmount(),
                 appointment.getSlotHoldExpiresAt(),
-                appointment.getReason());
+                appointment.getReason(),
+                receivedAt);
     }
 }

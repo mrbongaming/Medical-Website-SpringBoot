@@ -161,6 +161,7 @@ public class AppointmentReviewService {
             requireReviewerRole(account, role);
             requireBranchAccess(account, role, appointment);
         }
+        if ("cancelled".equals(appointment.getStatus())) return;
         if (!java.util.Set.of("awaiting_payment", "pending", "confirmed").contains(appointment.getStatus()))
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Lịch này không thể hủy.");
         var appointmentTime = appointment.getAppointmentTime() == null
