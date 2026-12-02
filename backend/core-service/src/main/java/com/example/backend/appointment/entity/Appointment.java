@@ -79,6 +79,21 @@ public class Appointment {
         this.status = "pending";
     }
 
+    public void confirmAppointment(String reviewerId, OffsetDateTime reviewedAt, LocalTime time) {
+        this.status = "confirmed";
+        if (time != null) this.appointmentTime = time;
+        this.reason = "";
+        this.reviewedBy = reviewerId;
+        this.reviewedAt = reviewedAt;
+    }
+
+    public void rejectAppointment(String reviewerId, OffsetDateTime reviewedAt, String reason) {
+        this.status = "rejected";
+        this.reason = reason;
+        this.reviewedBy = reviewerId;
+        this.reviewedAt = reviewedAt;
+    }
+
     public void expireBookingPayment() {
         if (!"awaiting_payment".equals(status) || !"pending".equals(paymentStatus)) return;
         this.paymentStatus = "expired";

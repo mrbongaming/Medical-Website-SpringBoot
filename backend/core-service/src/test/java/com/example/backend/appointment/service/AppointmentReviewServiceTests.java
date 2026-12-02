@@ -1,0 +1,126 @@
+package com.example.backend.appointment.service;
+
+import com.example.backend.appointment.dto.AppointmentReviewRequest;
+import com.example.backend.appointment.entity.Appointment;
+import com.example.backend.appointment.repository.AppointmentRepository;
+import com.example.backend.branch.entity.Branch;
+import com.example.backend.user.entity.UserAccount;
+import com.example.backend.user.repository.UserAccountRepository;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.List;
+import java.util.Optional;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.server.ResponseStatusException;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class AppointmentReviewServiceTests {
+    @Mock private AppointmentRepository appointments;
+    @Mock private UserAccountRepository userAccounts;
+    @Mock private Jwt jwt;
+    private AppointmentReviewService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new AppointmentReviewService(appointments, userAccounts);
+        when(jwt.getSubject()).thenReturn("staff-1");
+        when(jwt.getClaimAsString("role")).thenReturn("STAFF");
+        var reviewer = mock(UserAccount.class);
+        var reviewerBranch = mock(Branch.class);
+        when(userAccounts.findById("staff-1")).thenReturn(Optional.of(reviewer));
+        when(reviewer.isActive()).thenReturn(true);
+        when(reviewer.getRole()).thenReturn("staff");
+        when(reviewer.getBranch()).thenReturn(reviewerBranch);
+        when(reviewerBranch.getId()).thenReturn("branch-1");
+    }
+
+    @Test
+    void confirmsPaidFacilityAppointmentAtValidFutureTime() {
+        var appointment = pendingFacilityAppointment();
+        when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
+        when(appointments.findLiveAppointmentTimes(
+                "patient-1", appointment.getAppointmentDate(), "appointment-1"))
+                .thenReturn(List.of());
+        var time = LocalTime.of(10, 0);
+
+        service.review("appointment-1", new AppointmentReviewRequest("confirmed", null, time), jwt);
+
+        verify(appointment).confirmAppointment(eq("staff-1"), any(), eq(time));
+    }
+
+    @Test
+    void rejectsAppointmentWhenReasonIsMissing() {
+        var appointment = pendingAppointment();
+        when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
+
+        assertThatThrownBy(() -> service.review(
+                "appointment-1", new AppointmentReviewRequest("rejected", "  ", null), jwt))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Vui lòng nhập lý do từ chối");
+    }
+
+    @Test
+    void rejectsPaidAppointmentAndTrimsTheReason() {
+        var appointment = pendingAppointment();
+        when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
+
+        service.review(
+                "appointment-1",
+                new AppointmentReviewRequest("rejected", "  Không đủ hồ sơ  ", null),
+                jwt);
+
+        verify(appointment).rejectAppointment(eq("staff-1"), any(), eq("Không đủ hồ sơ"));
+    }
+
+    @Test
+    void doesNotReviewUnpaidAppointment() {
+        var appointment = pendingAppointment();
+        when(appointment.getPaymentStatus()).thenReturn("pending");
+        when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
+
+        assertThatThrownBy(() -> service.review(
+                "appointment-1", new AppointmentReviewRequest("rejected", "Không đủ hồ sơ", null), jwt))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("đã thanh toán");
+    }
+
+    private Appointment pendingFacilityAppointment() {
+        var appointment = pendingAppointment();
+        var patient = mock(UserAccount.class);
+        var date = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(2);
+        when(appointment.getBookingMode()).thenReturn("facility");
+        when(appointment.getId()).thenReturn("appointment-1");
+        when(appointment.getBookedBy()).thenReturn(patient);
+        when(appointment.getAppointmentDate()).thenReturn(date);
+        when(patient.getId()).thenReturn("patient-1");
+        when(appointments.findLiveAppointmentTimes(
+                "patient-1", date, "appointment-1"))
+                .thenReturn(List.of());
+        when(appointment.getBranch().getServiceOpen()).thenReturn(LocalTime.of(7, 30));
+        when(appointment.getBranch().getServiceClose()).thenReturn(LocalTime.of(17, 0));
+        return appointment;
+    }
+
+    private Appointment pendingAppointment() {
+        var appointment = mock(Appointment.class);
+        var appointmentBranch = mock(Branch.class);
+        when(appointment.getStatus()).thenReturn("pending");
+        when(appointment.getPaymentStatus()).thenReturn("paid");
+        when(appointment.getBranch()).thenReturn(appointmentBranch);
+        when(appointmentBranch.getId()).thenReturn("branch-1");
+        return appointment;
+    }
+}

@@ -161,6 +161,11 @@ export const appointmentApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  review: (id, payload) =>
+    request(`/api/appointments/${encodeURIComponent(id)}/review`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
 };
 
 export const chatApi = {

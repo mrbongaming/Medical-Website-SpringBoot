@@ -52,4 +52,17 @@ public interface AppointmentRepository extends JpaRepository<Appointment, String
 
     @EntityGraph(attributePaths = {"doctor"})
     List<Appointment> findAllByAppointmentDateBetweenAndDoctorIsNotNull(LocalDate from, LocalDate to);
+
+    @Query("""
+            select appointment.appointmentTime from Appointment appointment
+            where appointment.bookedBy.id = :patientId
+              and appointment.appointmentDate = :date
+              and appointment.appointmentTime is not null
+              and appointment.id <> :appointmentId
+              and appointment.status in ('awaiting_payment', 'pending', 'confirmed')
+            """)
+    List<java.time.LocalTime> findLiveAppointmentTimes(
+            @Param("patientId") String patientId,
+            @Param("date") LocalDate date,
+            @Param("appointmentId") String appointmentId);
 }

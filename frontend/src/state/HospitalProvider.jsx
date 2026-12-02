@@ -271,6 +271,15 @@ export default function HospitalProvider({ children }) {
       setBackendUser((current) => ({ ...current, ...profile }));
       return profile;
     }
+    if (type === 'appointment' && ['confirmed', 'rejected'].includes(payload.status)) {
+      await appointmentApi.review(payload.id, {
+        status: payload.status,
+        reason: payload.reason,
+        time: payload.time,
+      });
+      await loadBackendAppointments(backendUser);
+      return;
+    }
     void type;
     void payload;
     throw new Error('Chức năng này chưa có API ghi dữ liệu ở backend.');
