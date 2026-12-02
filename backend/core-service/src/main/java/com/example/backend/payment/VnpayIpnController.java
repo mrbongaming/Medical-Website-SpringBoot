@@ -1,6 +1,8 @@
 package com.example.backend.payment;
 
 import java.util.Map;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -16,6 +18,20 @@ public class VnpayIpnController {
     public VnpayIpnController(PaymentAttemptRepository repository, VnpayPaymentGateway gateway) {
         this.repository = repository;
         this.gateway = gateway;
+    }
+
+    @GetMapping("/status")
+    public ResponseEntity<Map<String, String>> status(@RequestParam String txnRef) {
+        if (txnRef.isBlank()) {
+            return ResponseEntity.badRequest().cacheControl(CacheControl.noStore()).build();
+        }
+        var attempt = repository.findById(txnRef).orElse(null);
+        if (attempt == null) {
+            return ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build();
+        }
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(Map.of("status", attempt.getStatus()));
     }
 
     @GetMapping("/ipn")

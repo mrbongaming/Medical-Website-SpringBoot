@@ -183,4 +183,8 @@ export const paymentApi = {
       method: 'POST',
       body: JSON.stringify({ appointmentId }),
     }),
+  getVnpayStatus: (txnRef) =>
+    request(`/api/public/payments/vnpay/status?txnRef=${encodeURIComponent(txnRef)}`, {
+      skipAuth: true,
+    }),
 };

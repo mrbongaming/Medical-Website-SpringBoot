@@ -6,14 +6,18 @@ import com.example.backend.department.repository.DepartmentRepository;
 import com.example.backend.doctor.repository.DoctorRepository;
 import com.example.backend.exampackage.repository.ExamPackageRepository;
 import com.example.backend.medicine.repository.MedicineRepository;
+import com.example.backend.payment.PaymentAttempt;
 import com.example.backend.payment.PaymentAttemptRepository;
 import com.example.backend.schedule.DoctorAvailabilityRuleRepository;
 import com.example.backend.schedule.DoctorScheduleExceptionRepository;
 import com.example.backend.specialty.repository.SpecialtyRepository;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.OffsetDateTime;
+import java.util.Optional;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -21,6 +25,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.when;
 
 @SpringBootTest(
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
@@ -66,6 +71,27 @@ class BackendApplicationTests {
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(response.body()).isEqualTo("[]");
+    }
+
+    @Test
+    void publicVnpayStatusReturnsTheAttemptState() throws Exception {
+        var txnRef = "1234567890abcdef1234567890abcdef";
+        var attempt = PaymentAttempt.pending(
+                txnRef, null, new BigDecimal("1000"), "", OffsetDateTime.now().plusMinutes(15));
+        attempt.markPaid("sandbox-transaction");
+        when(paymentAttemptRepository.findById(txnRef)).thenReturn(Optional.of(attempt));
+
+        var response = get("/api/public/payments/vnpay/status?txnRef=" + txnRef);
+
+        assertThat(response.statusCode()).isEqualTo(200);
+        assertThat(response.body()).contains("\"status\":\"paid\"");
+    }
+
+    @Test
+    void publicVnpayStatusReturnsNotFoundForUnknownAttempt() throws Exception {
+        var response = get("/api/public/payments/vnpay/status?txnRef=unknown");
+
+        assertThat(response.statusCode()).isEqualTo(404);
     }
 
     @Test
