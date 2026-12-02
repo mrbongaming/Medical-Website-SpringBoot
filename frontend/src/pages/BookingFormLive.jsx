@@ -137,18 +137,16 @@ export function BookingFormLive() {
   if (result)
     return (
       <section className="mx-auto my-12 max-w-2xl rounded-2xl border border-emerald-200 bg-emerald-50 p-8 text-center">
-        <h1 className="text-2xl font-bold">Đã giữ lịch khám</h1>
+        <h1 className="text-2xl font-bold">Đã gửi yêu cầu đặt lịch</h1>
         <p className="mt-3">
-          Mã lịch: <strong>{result}</strong>.{' '}
-          {staffBooking
-            ? 'Khách cần đăng nhập tài khoản của mình và thanh toán trong 15 phút để xác nhận.'
-            : 'Vui lòng thanh toán trong 15 phút để xác nhận.'}
+          Mã lịch: <strong>{result}</strong>. Nhân viên sẽ kiểm tra và xác nhận trước. Nếu được chấp
+          nhận, khung giờ sẽ được giữ 20 phút để khách thanh toán VNPay; quá hạn, lịch sẽ tự hủy.
         </p>
         <Link
           className="mt-5 inline-block rounded-lg bg-sky-700 px-5 py-3 font-semibold text-white"
           to={staffBooking ? '/nhan-vien' : '/lich-hen'}
         >
-          {staffBooking ? 'Về danh sách tiếp nhận' : 'Xem lịch hẹn và thanh toán'}
+          {staffBooking ? 'Về danh sách tiếp nhận' : 'Theo dõi lịch hẹn'}
         </Link>
       </section>
     );

@@ -8,6 +8,9 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 public interface PaymentAttemptRepository extends JpaRepository<PaymentAttempt, String> {
+    Optional<PaymentAttempt> findFirstByAppointmentIdAndStatusOrderByCreatedAtDesc(
+            String appointmentId, String status);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select attempt from PaymentAttempt attempt where attempt.id = :id")
     Optional<PaymentAttempt> findByIdForUpdate(@Param("id") String id);

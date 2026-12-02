@@ -141,6 +141,7 @@ export const authApi = {
 };
 
 export const publicApi = {
+  loadSchedules: () => request('/api/public/schedules'),
   loadCatalogs: async () => {
     const [branches, specialties, departments, doctors, packages, schedules] = await Promise.all([
       request('/api/public/branches'),

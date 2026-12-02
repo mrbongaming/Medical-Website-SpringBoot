@@ -59,7 +59,8 @@ public interface AppointmentRepository extends JpaRepository<Appointment, String
               and appointment.appointmentDate = :date
               and appointment.appointmentTime is not null
               and appointment.id <> :appointmentId
-              and appointment.status in ('awaiting_payment', 'pending', 'confirmed')
+              and appointment.status in ('awaiting_payment', 'pending', 'confirmed', 'completed')
+              and (appointment.status <> 'pending' or appointment.paymentStatus = 'paid')
             """)
     List<java.time.LocalTime> findLiveAppointmentTimes(
             @Param("patientId") String patientId,

@@ -52,10 +52,15 @@ export function report(db, user, filters) {
       ),
   );
   const breakdown = Object.fromEntries(
-    ['awaiting_payment', 'pending', 'confirmed', 'completed', 'cancelled', 'rejected', 'absent'].map((s) => [
-      s,
-      appointments.filter((a) => a.status === s).length,
-    ]),
+    [
+      'awaiting_payment',
+      'pending',
+      'confirmed',
+      'completed',
+      'cancelled',
+      'rejected',
+      'absent',
+    ].map((s) => [s, appointments.filter((a) => a.status === s).length]),
   );
   const dates = [];
   for (
@@ -74,8 +79,10 @@ export function report(db, user, filters) {
     .map((d) => {
       const rows = appointments.filter((a) => a.doctorId === d.id);
       const open = dates.reduce((total, date) => total + scheduledSlots(db, d.id, date).length, 0);
-      const used = rows.filter((a) =>
-        ['pending', 'confirmed', 'completed', 'absent'].includes(a.status),
+      const used = rows.filter(
+        (a) =>
+          ['awaiting_payment', 'confirmed', 'completed', 'absent'].includes(a.status) ||
+          (a.status === 'pending' && a.paymentStatus === 'paid'),
       ).length;
       return {
         id: d.id,

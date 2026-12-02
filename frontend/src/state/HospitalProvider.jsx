@@ -102,8 +102,9 @@ function backendAppointment(item, user, db) {
     price,
     paymentStatus: String(item.paymentStatus || 'legacy_unpaid'),
     prepaymentAmount: Number(item.prepaymentAmount || 0),
+    paymentExpiresAt: item.slotHoldExpiresAt || '',
     duration: 30,
-    reason: '',
+    reason: item.reason || '',
     createdAt: item.date,
     source: 'backend',
     billing: {
@@ -215,6 +216,34 @@ export default function HospitalProvider({ children }) {
     },
     [updateDb],
   );
+
+  useEffect(() => {
+    if (!backendUser) return undefined;
+    let active = true;
+    const refresh = async () => {
+      try {
+        const [schedules] = await Promise.all([
+          publicApi.loadSchedules(),
+          loadBackendAppointments(backendUser),
+        ]);
+        if (active)
+          updateDb((previous) => ({
+            ...previous,
+            schedulePreviews: schedules.map((item) => ({
+              ...item,
+              times: item.times.map((time) => String(time).slice(0, 5)),
+            })),
+          }));
+      } catch {
+        // Keep the last loaded state until the next refresh.
+      }
+    };
+    const timer = window.setInterval(refresh, 15000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [backendUser, loadBackendAppointments, updateDb]);
 
   const activateBackendAccount = useCallback(
     async (userView) => {

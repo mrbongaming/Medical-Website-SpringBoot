@@ -53,7 +53,7 @@ class VnpayIpnControllerTests {
         when(appointment.getPaymentStatus()).thenReturn("pending");
         var future = OffsetDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusMinutes(10);
         when(attempt.getExpiresAt()).thenReturn(future);
-        when(appointment.getSlotHoldExpiresAt()).thenReturn(future);
+        org.mockito.Mockito.lenient().when(appointment.getSlotHoldExpiresAt()).thenReturn(future);
     }
 
     @Test
@@ -88,6 +88,25 @@ class VnpayIpnControllerTests {
 
         verifyNoInteractions(notifications);
         verifyNoInteractions(jdbc);
+    }
+
+    @Test
+    void recordsLateSuccessfulPaymentForRefundWithoutConfirmingSlot() {
+        when(attempt.getExpiresAt())
+                .thenReturn(OffsetDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")).minusMinutes(1));
+        when(attempt.getId()).thenReturn("attempt");
+        when(appointment.getBranch()).thenReturn(branch);
+        when(branch.getId()).thenReturn("branch-1");
+
+        var response = controller.ipn(callback("00", "00"));
+
+        assertThat(response).containsEntry("RspCode", "00");
+        verify(appointment).markLatePaymentForRefund();
+        verify(appointment, org.mockito.Mockito.never()).confirmBookingPayment();
+        verify(attempt).markPaid("transaction");
+        verifyNoInteractions(notifications);
+        verify(jdbc).update(org.mockito.ArgumentMatchers.contains("insert into payments"),
+                org.mockito.ArgumentMatchers.any(Object[].class));
     }
 
     private static Map<String, String> callback(String responseCode, String transactionStatus) {

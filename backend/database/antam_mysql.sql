@@ -1621,14 +1621,14 @@ alter table appointments
     add column prepayment_amount numeric(15,0) not null default 0,
     add column slot_hold_expires_at datetime(6),
     add constraint chk_appointment_payment_status
-        check (payment_status in ('legacy_unpaid', 'pending', 'paid', 'failed', 'expired', 'refund_pending', 'refunded'));
+        check (payment_status in ('legacy_unpaid', 'not_due', 'pending', 'paid', 'failed', 'expired', 'refund_pending', 'refunded'));
 
 alter table appointments add column reserved_slot_key varchar(128)
     generated always as (
-        case when doctor_id is not null
-                  and status in ('awaiting_payment', 'draft', 'pending', 'confirmed')
-                  and payment_status in ('pending', 'paid')
-             then concat(doctor_id, '|', appointment_date, '|', appointment_time)
+        case when appointment_time is not null
+                  and (status in ('awaiting_payment', 'confirmed')
+                       or (status = 'pending' and payment_status = 'paid'))
+             then concat(coalesce(doctor_id, concat('branch:', branch_id)), '|', appointment_date, '|', appointment_time)
              else null end
     ) stored;
 create unique index uq_reserved_doctor_slot on appointments(reserved_slot_key);
@@ -1794,6 +1794,52 @@ drop temporary table seed_weekdays;
           AND column_name = 'password_hash'
     ) THEN
         ALTER TABLE user_accounts DROP COLUMN password_hash;
+    END IF;
+
+    -- Existing databases: accept the pre-review payment state and change the
+    -- unique slot expression. Fresh installs already have both definitions.
+    IF EXISTS (
+        SELECT 1 FROM information_schema.columns
+        WHERE table_schema = 'antam_core'
+          AND table_name = 'appointments'
+          AND column_name = 'reserved_slot_key'
+          AND INSTR(LOWER(generation_expression), 'branch:') = 0
+    ) THEN
+        IF EXISTS (
+            SELECT 1 FROM information_schema.table_constraints
+            WHERE table_schema = 'antam_core'
+              AND table_name = 'appointments'
+              AND constraint_name = 'chk_appointment_payment_status'
+              AND constraint_type = 'CHECK'
+        ) THEN
+            -- MySQL 8.0.16-18 uses DROP CHECK; MariaDB and newer MySQL support
+            -- DROP CONSTRAINT. Dynamic SQL keeps this installer parseable on both.
+            IF VERSION() REGEXP '^8[.]0[.](16|17|18)([.-]|$)' THEN
+                SET @antam_drop_check =
+                    'ALTER TABLE appointments DROP CHECK chk_appointment_payment_status';
+            ELSE
+                SET @antam_drop_check =
+                    'ALTER TABLE appointments DROP CONSTRAINT chk_appointment_payment_status';
+            END IF;
+            PREPARE antam_drop_check_stmt FROM @antam_drop_check;
+            EXECUTE antam_drop_check_stmt;
+            DEALLOCATE PREPARE antam_drop_check_stmt;
+        END IF;
+        ALTER TABLE appointments ADD CONSTRAINT chk_appointment_payment_status
+            CHECK (payment_status IN ('legacy_unpaid', 'not_due', 'pending', 'paid',
+                                     'failed', 'expired', 'refund_pending', 'refunded'));
+
+        -- Keep exactly one accepted/paid appointment per doctor or facility slot.
+        -- Pending review requests do not reserve a slot.
+        ALTER TABLE appointments MODIFY COLUMN reserved_slot_key varchar(128)
+            GENERATED ALWAYS AS (
+                CASE WHEN appointment_time IS NOT NULL
+                          AND (status IN ('awaiting_payment', 'confirmed')
+                               OR (status = 'pending' AND payment_status = 'paid'))
+                     THEN concat(coalesce(doctor_id, concat('branch:', branch_id)), '|',
+                                 appointment_date, '|', appointment_time)
+                     ELSE NULL END
+            ) STORED;
     END IF;
 END $$
 DELIMITER ;

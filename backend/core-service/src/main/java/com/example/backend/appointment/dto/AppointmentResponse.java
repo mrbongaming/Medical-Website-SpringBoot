@@ -4,6 +4,7 @@ import com.example.backend.appointment.entity.Appointment;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
 
 public record AppointmentResponse(
         String id,
@@ -22,7 +23,9 @@ public record AppointmentResponse(
         String serviceName,
         BigDecimal quotedPrice,
         String paymentStatus,
-        BigDecimal prepaymentAmount) {
+        BigDecimal prepaymentAmount,
+        OffsetDateTime slotHoldExpiresAt,
+        String reason) {
 
     public static AppointmentResponse from(Appointment appointment) {
         var recipient = appointment.getRecipient();
@@ -44,6 +47,8 @@ public record AppointmentResponse(
                 appointment.getServiceName(),
                 appointment.getQuotedPrice(),
                 appointment.getPaymentStatus(),
-                appointment.getPrepaymentAmount());
+                appointment.getPrepaymentAmount(),
+                appointment.getSlotHoldExpiresAt(),
+                appointment.getReason());
     }
 }

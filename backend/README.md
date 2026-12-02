@@ -75,7 +75,7 @@ AUTH_DB_URL=jdbc:mysql://localhost:3307/antam_auth?createDatabaseIfNotExist=true
 NOTIFICATION_DB_URL=jdbc:mysql://localhost:3307/antam_notification?createDatabaseIfNotExist=true&useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh
 ```
 
-Chạy duy nhất [`database/antam_mysql.sql`](database/antam_mysql.sql) trước khi
+Chạy [`database/antam_mysql.sql`](database/antam_mysql.sql) trước khi
 khởi động các service. Với XAMPP mặc định, chạy trong Command Prompt tại thư mục
 `backend`:
 
@@ -85,6 +85,11 @@ D:\xampp\mysql\bin\mysql.exe -u root < database\antam_mysql.sql
 
 File tạo ba schema `antam_core`, `antam_auth`, `antam_notification`, dữ liệu demo,
 bác sĩ và quy tắc lịch làm việc nếu database còn trống.
+
+Chính file này cũng nâng cấp database đã tồn tại: thêm trạng thái thanh toán
+`not_due` và cập nhật khóa khung giờ cho cả lịch chọn bác sĩ lẫn lịch tại cơ sở.
+Chỉ cần chạy một file SQL; các bước nâng cấp đã áp dụng sẽ được tự bỏ qua khi
+chạy lại.
 Với MySQL, cần phiên bản 5.7.8 trở lên vì schema sử dụng kiểu `JSON` và cột sinh;
 MySQL 8.0.16 trở lên thực thi các ràng buộc `CHECK`.
 

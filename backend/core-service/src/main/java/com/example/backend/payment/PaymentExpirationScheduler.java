@@ -13,7 +13,7 @@ public class PaymentExpirationScheduler {
         this.jdbc = jdbc;
     }
 
-    @Scheduled(fixedDelayString = "${app.payment.expiration-scan-interval-ms:60000}")
+    @Scheduled(fixedDelayString = "${app.payment.expiration-scan-interval-ms:10000}")
     @Transactional
     public void expirePendingPayments() {
         jdbc.update("""
@@ -24,25 +24,37 @@ public class PaymentExpirationScheduler {
                 where pa.status = 'pending'
                   and (
                     pa.expires_at is null
-                    or date_add(pa.expires_at, interval %d minute) <= utc_timestamp(6)
+                    or pa.expires_at <= utc_timestamp(6)
                     or a.status <> 'awaiting_payment'
                     or a.payment_status <> 'pending'
                     or a.slot_hold_expires_at is null
-                    or date_add(a.slot_hold_expires_at, interval %d minute) <= utc_timestamp(6)
+                    or a.slot_hold_expires_at <= utc_timestamp(6)
                   )
-                """.formatted(
-                PaymentAttempt.CALLBACK_GRACE_MINUTES, PaymentAttempt.CALLBACK_GRACE_MINUTES));
+                """);
         jdbc.update("""
                 update appointments
                 set status = 'cancelled',
                     payment_status = 'expired',
+                    reason = 'Quá 20 phút chưa thanh toán.',
                     version = version + 1
                 where status = 'awaiting_payment'
                   and payment_status = 'pending'
                   and (
                     slot_hold_expires_at is null
-                    or date_add(slot_hold_expires_at, interval %d minute) <= utc_timestamp(6)
+                    or slot_hold_expires_at <= utc_timestamp(6)
                   )
-                """.formatted(PaymentAttempt.CALLBACK_GRACE_MINUTES));
+                """);
+        jdbc.update("""
+                update appointments
+                set status = 'cancelled',
+                    reason = 'Quá giờ khám trước khi được duyệt.',
+                    version = version + 1
+                where status = 'pending'
+                  and payment_status = 'not_due'
+                  and (appointment_date < date(date_add(utc_timestamp(6), interval 7 hour))
+                       or (appointment_date = date(date_add(utc_timestamp(6), interval 7 hour))
+                           and appointment_time is not null
+                           and appointment_time <= time(date_add(utc_timestamp(6), interval 7 hour))))
+                """);
     }
 }

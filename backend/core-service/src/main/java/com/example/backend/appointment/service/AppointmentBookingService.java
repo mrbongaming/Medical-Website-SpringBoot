@@ -1,7 +1,6 @@
 package com.example.backend.appointment.service;
 
 import com.example.backend.appointment.dto.CreateAppointmentRequest;
-import com.example.backend.payment.PaymentAttempt;
 import com.example.backend.schedule.DoctorAvailabilityService;
 import com.example.backend.user.ProfileController;
 import com.example.backend.user.repository.UserAccountRepository;
@@ -102,14 +101,6 @@ public class AppointmentBookingService {
                     (rs, i) -> rs.getBigDecimal(1), doctorId, request.branchId(), request.specialtyId());
             if (doctors.isEmpty()) bad("Bác sĩ không có tại cơ sở này.");
             if (request.time() == null) bad("Cần chọn giờ khám.");
-            // An expired hold must release the unique slot before checking availability.
-            jdbc.update("update appointments set status = 'cancelled', payment_status = 'expired', "
-                    + "version = version + 1 "
-                    + "where doctor_id = ? and appointment_date = ? and appointment_time = ? "
-                    + "and status = 'awaiting_payment' and payment_status = 'pending' "
-                    + "and slot_hold_expires_at <= date_sub(utc_timestamp(6), interval "
-                    + PaymentAttempt.CALLBACK_GRACE_MINUTES + " minute)",
-                    doctorId, request.date(), request.time());
             var available = availability.preview().stream().anyMatch(day ->
                     day.doctorId().equals(doctorId) && day.date().equals(request.date())
                             && day.times().contains(request.time()));
@@ -131,7 +122,7 @@ public class AppointmentBookingService {
                     + "specialty_id, package_id, booking_mode, appointment_date, appointment_time, status, "
                     + "service_name, quoted_price, payment_status, prepayment_amount, slot_hold_expires_at, "
                     + "duration_minutes, notes, created_at, version) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, "
-                    + "'awaiting_payment', ?, ?, 'pending', ?, date_add(utc_timestamp(6), interval 15 minute), "
+                    + "'pending', ?, ?, 'not_due', ?, null, "
                     + "30, ?, utc_timestamp(6), 0)", id, patientId, request.branchId(), doctorId,
                     department.getFirst(), request.specialtyId(), packageId, mode, request.date(), request.time(),
                     serviceName, price, price, request.notes());

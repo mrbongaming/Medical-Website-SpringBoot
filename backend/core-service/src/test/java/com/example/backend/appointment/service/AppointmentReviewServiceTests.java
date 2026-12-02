@@ -3,11 +3,14 @@ package com.example.backend.appointment.service;
 import com.example.backend.appointment.dto.AppointmentReviewRequest;
 import com.example.backend.appointment.entity.Appointment;
 import com.example.backend.appointment.repository.AppointmentRepository;
+import com.example.backend.schedule.DoctorAvailabilityService;
 import com.example.backend.branch.entity.Branch;
 import com.example.backend.user.entity.UserAccount;
 import com.example.backend.user.repository.UserAccountRepository;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.Duration;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
@@ -15,27 +18,31 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
+import org.mockito.ArgumentCaptor;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.server.ResponseStatusException;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class AppointmentReviewServiceTests {
     @Mock private AppointmentRepository appointments;
     @Mock private UserAccountRepository userAccounts;
+    @Mock private DoctorAvailabilityService availability;
     @Mock private Jwt jwt;
     private AppointmentReviewService service;
 
     @BeforeEach
     void setUp() {
-        service = new AppointmentReviewService(appointments, userAccounts);
+        service = new AppointmentReviewService(appointments, userAccounts, availability);
         when(jwt.getSubject()).thenReturn("staff-1");
         when(jwt.getClaimAsString("role")).thenReturn("STAFF");
         var reviewer = mock(UserAccount.class);
@@ -48,7 +55,7 @@ class AppointmentReviewServiceTests {
     }
 
     @Test
-    void confirmsPaidFacilityAppointmentAtValidFutureTime() {
+    void approvesFacilityAppointmentAndStartsTwentyMinutePaymentHold() {
         var appointment = pendingFacilityAppointment();
         when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
         when(appointments.findLiveAppointmentTimes(
@@ -58,7 +65,10 @@ class AppointmentReviewServiceTests {
 
         service.review("appointment-1", new AppointmentReviewRequest("confirmed", null, time), jwt);
 
-        verify(appointment).confirmAppointment(eq("staff-1"), any(), eq(time));
+        var expiresAt = ArgumentCaptor.forClass(OffsetDateTime.class);
+        verify(appointment).approveForPayment(eq("staff-1"), any(), eq(time), expiresAt.capture());
+        assertThat(Duration.between(OffsetDateTime.now(), expiresAt.getValue()).toMinutes())
+                .isBetween(19L, 20L);
     }
 
     @Test
@@ -73,7 +83,7 @@ class AppointmentReviewServiceTests {
     }
 
     @Test
-    void rejectsPaidAppointmentAndTrimsTheReason() {
+    void rejectsUnpaidAppointmentAndTrimsTheReason() {
         var appointment = pendingAppointment();
         when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
 
@@ -83,18 +93,33 @@ class AppointmentReviewServiceTests {
                 jwt);
 
         verify(appointment).rejectAppointment(eq("staff-1"), any(), eq("Không đủ hồ sơ"));
+        verify(appointment, never()).approveForPayment(any(), any(), any(), any());
     }
 
     @Test
-    void doesNotReviewUnpaidAppointment() {
+    void previouslyPaidAppointmentCanStillBeConfirmed() {
         var appointment = pendingAppointment();
-        when(appointment.getPaymentStatus()).thenReturn("pending");
+        when(appointment.getPaymentStatus()).thenReturn("paid");
+        when(appointment.getAppointmentDate())
+                .thenReturn(LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(2));
+        when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
+
+        service.review("appointment-1", new AppointmentReviewRequest("confirmed", null, null), jwt);
+
+        verify(appointment).confirmAppointment(eq("staff-1"), any(), eq(null));
+        verify(appointment, never()).approveForPayment(any(), any(), any(), any());
+    }
+
+    @Test
+    void doesNotReviewAppointmentAlreadyAwaitingPayment() {
+        var appointment = pendingAppointment();
+        when(appointment.getStatus()).thenReturn("awaiting_payment");
         when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
 
         assertThatThrownBy(() -> service.review(
                 "appointment-1", new AppointmentReviewRequest("rejected", "Không đủ hồ sơ", null), jwt))
                 .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("đã thanh toán");
+                .hasMessageContaining("chờ nhân viên xác nhận");
     }
 
     @Test
@@ -131,7 +156,7 @@ class AppointmentReviewServiceTests {
         var appointment = mock(Appointment.class);
         var appointmentBranch = mock(Branch.class);
         when(appointment.getStatus()).thenReturn("pending");
-        org.mockito.Mockito.lenient().when(appointment.getPaymentStatus()).thenReturn("paid");
+        org.mockito.Mockito.lenient().when(appointment.getPaymentStatus()).thenReturn("not_due");
         when(appointment.getBranch()).thenReturn(appointmentBranch);
         when(appointmentBranch.getId()).thenReturn("branch-1");
         return appointment;

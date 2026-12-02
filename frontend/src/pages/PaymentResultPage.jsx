@@ -66,7 +66,13 @@ export function PaymentResultPage() {
         return {
           title: 'Thanh toán VNPay thành công',
           message:
-            'Hệ thống đã nhận xác nhận từ VNPay và cập nhật lịch hẹn. Bạn có thể xem bước tiếp theo trong danh sách lịch hẹn.',
+            'Hệ thống đã nhận xác nhận từ VNPay. Lịch khám đã được xác nhận và khung giờ tiếp tục được giữ cho bạn.',
+        };
+      case 'refund_pending':
+        return {
+          title: 'Đã nhận tiền · chờ hoàn tiền',
+          message:
+            'VNPay xác nhận sau khi khung giờ hết hạn. Lịch đã hủy; khoản thanh toán được ghi nhận để nhân viên xử lý hoàn tiền.',
         };
       case 'failed':
         return {
@@ -77,8 +83,7 @@ export function PaymentResultPage() {
       case 'expired':
         return {
           title: 'Giao dịch đã hết hạn',
-          message:
-            'Lịch giữ chỗ hoặc phiên thanh toán này đã hết hạn. Vui lòng kiểm tra lịch hẹn để biết bước tiếp theo.',
+          message: 'Đã quá 20 phút giữ chỗ. Lịch được tự hủy và khung giờ đã mở lại.',
         };
       case 'cancelled':
         return {

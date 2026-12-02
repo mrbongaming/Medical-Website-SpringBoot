@@ -22,14 +22,18 @@ class PaymentExpirationSchedulerTests {
         scheduler.expirePendingPayments();
 
         var statements = ArgumentCaptor.forClass(String.class);
-        verify(jdbc, times(2)).update(statements.capture());
+        verify(jdbc, times(3)).update(statements.capture());
         assertThat(statements.getAllValues())
                 .anySatisfy(sql -> assertThat(sql)
                         .contains("pa.status = 'pending'")
-                        .contains("date_add(pa.expires_at, interval 5 minute) <= utc_timestamp(6)"))
+                        .contains("pa.expires_at <= utc_timestamp(6)"))
                 .anySatisfy(sql -> assertThat(sql)
                         .contains("status = 'awaiting_payment'")
-                        .contains("date_add(slot_hold_expires_at, interval 5 minute) <= utc_timestamp(6)")
-                        .contains("version = version + 1"));
+                        .contains("slot_hold_expires_at <= utc_timestamp(6)")
+                        .contains("version = version + 1"))
+                .anySatisfy(sql -> assertThat(sql)
+                        .contains("status = 'pending'")
+                        .contains("payment_status = 'not_due'")
+                        .contains("appointment_time <= time("));
     }
 }

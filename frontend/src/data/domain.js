@@ -15,7 +15,8 @@ export const requireThat = (ok, message) => {
 };
 export const uid = (prefix) => `${prefix}-${crypto.randomUUID()}`;
 const live = (a) =>
-  ['pending', 'confirmed'].includes(a.status) ||
+  ['confirmed', 'completed'].includes(a.status) ||
+  (a.status === 'pending' && a.paymentStatus === 'paid') ||
   (a.status === 'awaiting_payment' &&
     (!a.paymentExpiresAt || new Date(a.paymentExpiresAt).getTime() > Date.now()));
 export const future = (date, time = '23:59') =>
@@ -277,7 +278,7 @@ export function act(source, actorId, type, payload = {}) {
     attempt.providerTransactionId = String(p.providerTransactionId || uid('VNP'));
     attempt.updatedAt = new Date().toISOString();
     appointment.paymentStatus = 'paid';
-    appointment.status = 'pending';
+    appointment.status = 'confirmed';
     appointment.billing.prepaidAmount = appointment.prepaymentAmount;
     db.payments.push({
       id: uid('pay-booking'),
@@ -403,26 +404,14 @@ export function act(source, actorId, type, payload = {}) {
       patientBirthDate,
       patientAddress,
       notes: p.notes || '',
-      status: 'awaiting_payment',
-      paymentStatus: 'pending',
+      status: 'pending',
+      paymentStatus: 'not_due',
       reason: '',
       createdAt: new Date().toISOString(),
     };
     attachBookingBilling(db, user, row, p);
     row.price = row.billing.estimate.subtotal;
     row.prepaymentAmount = row.billing.prepaidAmount;
-    row.paymentExpiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-    db.paymentAttempts.push({
-      id: uid('vnpay'),
-      appointmentId: row.id,
-      provider: 'vnpay',
-      amount: row.prepaymentAmount,
-      status: 'pending',
-      paymentUrl: '',
-      createdAt: new Date().toISOString(),
-      expiresAt: row.paymentExpiresAt,
-      configurationStatus: 'not_configured',
-    });
     db.appointments.push(row);
     result = row.id;
   } else if (type === 'appointment') {
@@ -433,7 +422,7 @@ export function act(source, actorId, type, payload = {}) {
         ((user.role === 'staff' && user.branchId === a.branchId) ||
           (isAdmin(user) && inBranch(user, a.branchId))) &&
           a.status === 'pending' &&
-          a.paymentStatus === 'paid',
+          ['not_due', 'paid'].includes(a.paymentStatus),
         'Chỉ nhân viên hoặc quản trị đúng cơ sở được duyệt hồ sơ đang chờ.',
       );
       requireThat(p.status !== 'rejected' || p.reason?.trim(), 'Vui lòng nhập lý do từ chối.');
@@ -468,7 +457,7 @@ export function act(source, actorId, type, payload = {}) {
       }
     } else if (p.status === 'cancelled') {
       requireThat(
-        live(a) &&
+        (live(a) || a.status === 'pending') &&
           !a.billing.receivedAt &&
           ((user.role === 'patient' && a.patientId === user.id && future(a.date, a.time)) ||
             (isAdmin(user) && inBranch(user, a.branchId))),
@@ -496,10 +485,29 @@ export function act(source, actorId, type, payload = {}) {
         'Chỉ ghi nhận vắng mặt sau giờ hẹn đã xác nhận.',
       );
     } else throw new Error('Chuyển trạng thái không hợp lệ.');
-    a.status = p.status;
+    const approved = p.status === 'confirmed' && a.paymentStatus === 'not_due';
+    a.status = approved ? 'awaiting_payment' : p.status;
+    if (approved) {
+      a.paymentStatus = 'pending';
+      a.paymentExpiresAt = new Date(Date.now() + 20 * 60 * 1000).toISOString();
+      db.paymentAttempts.push({
+        id: uid('vnpay'),
+        appointmentId: a.id,
+        provider: 'vnpay',
+        amount: a.prepaymentAmount,
+        status: 'pending',
+        paymentUrl: '',
+        createdAt: new Date().toISOString(),
+        expiresAt: a.paymentExpiresAt,
+        configurationStatus: 'not_configured',
+      });
+    }
+    if (p.status === 'rejected' && a.paymentStatus === 'paid') a.paymentStatus = 'refund_pending';
+    if (p.status === 'cancelled')
+      a.paymentStatus = a.paymentStatus === 'paid' ? 'refund_pending' : 'expired';
     a.reason = p.reason?.trim() || '';
     a.updatedAt = new Date().toISOString();
-    if (['confirmed', 'rejected'].includes(a.status)) {
+    if (approved || ['confirmed', 'rejected'].includes(a.status)) {
       a.reviewedBy = user.id;
       a.reviewedAt = a.updatedAt;
     }

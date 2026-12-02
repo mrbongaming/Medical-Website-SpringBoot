@@ -7,9 +7,9 @@ export const roles = {
 };
 
 export const statuses = {
-  awaiting_payment: 'Chờ thanh toán',
-  pending: 'Chờ duyệt',
-  confirmed: 'Đã xác nhận',
+  awaiting_payment: 'Đã duyệt · chờ thanh toán',
+  pending: 'Chờ nhân viên duyệt',
+  confirmed: 'Đã thanh toán · xác nhận lịch',
   completed: 'Hoàn tất',
   rejected: 'Từ chối',
   cancelled: 'Đã hủy',

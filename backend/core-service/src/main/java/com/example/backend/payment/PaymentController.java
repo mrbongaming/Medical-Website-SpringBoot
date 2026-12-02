@@ -39,7 +39,7 @@ public class PaymentController {
             @Valid @RequestBody CreatePaymentRequest request,
             @AuthenticationPrincipal Jwt jwt,
             HttpServletRequest servletRequest) {
-        var appointment = appointmentRepository.findById(request.appointmentId()).orElse(null);
+        var appointment = appointmentRepository.findByIdForUpdate(request.appointmentId()).orElse(null);
         if (appointment == null || !appointment.getBookedBy().getId().equals(jwt.getSubject())) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(new PaymentStartResult("not_found", "", "Không tìm thấy lịch hẹn."));
@@ -58,14 +58,18 @@ public class PaymentController {
             return ResponseEntity.status(HttpStatus.GONE)
                     .body(new PaymentStartResult("expired", "", "Thời gian giữ lịch đã hết."));
         }
-        var expiresAt = now.plusMinutes(15);
-        if (slotHoldExpiresAt.isBefore(expiresAt)) {
-            expiresAt = slotHoldExpiresAt;
-        }
-        expiresAt = expiresAt.withNano(0);
+        var expiresAt = slotHoldExpiresAt.withNano(0);
         if (!expiresAt.isAfter(now)) {
             return ResponseEntity.status(HttpStatus.GONE)
                     .body(new PaymentStartResult("expired", "", "Thời gian giữ lịch đã hết."));
+        }
+
+        var existing = paymentAttemptRepository
+                .findFirstByAppointmentIdAndStatusOrderByCreatedAtDesc(appointment.getId(), "pending");
+        if (existing.isPresent() && existing.get().getExpiresAt() != null
+                && existing.get().getExpiresAt().isAfter(now)) {
+            return ResponseEntity.ok(new PaymentStartResult(
+                    "ready", existing.get().getPaymentUrl(), "Tiếp tục thanh toán VNPay."));
         }
 
         var attemptId = UUID.randomUUID().toString().replace("-", "");

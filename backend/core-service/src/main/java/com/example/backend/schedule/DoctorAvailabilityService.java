@@ -108,7 +108,8 @@ public class DoctorAvailabilityService {
         for (var appointment : rows) {
             if (appointment.getDoctor() == null || appointment.getAppointmentTime() == null) continue;
             var status = appointment.getStatus();
-            var occupies = List.of("pending", "confirmed", "completed").contains(status)
+            var occupies = List.of("confirmed", "completed", "absent").contains(status)
+                    || ("pending".equals(status) && "paid".equals(appointment.getPaymentStatus()))
                     || ("awaiting_payment".equals(status)
                             && (appointment.getSlotHoldExpiresAt() == null
                                     || appointment.getSlotHoldExpiresAt().isAfter(now)));

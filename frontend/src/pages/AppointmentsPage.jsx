@@ -24,6 +24,34 @@ import { formatDate, name, recordBase } from '../helpers/ClinicalHelpers';
 import { getFilteredAppointments } from '../helpers/AppointmentHelpers';
 import { paymentApi } from '../api/client';
 
+function AppointmentAmount({ db, appointment }) {
+  const price = appointmentPrice(appointment).patientDue;
+  const remaining = financialBalance(db, appointment).patientDue;
+  return (
+    <div className="grid gap-0.5 text-sm">
+      <span className="text-xs font-medium text-slate-500">Giá đặt khám</span>
+      <strong className="text-base text-brand-900">
+        {price === null ? 'Chờ xác minh BHYT' : money(price)}
+      </strong>
+      {appointment.status === 'awaiting_payment' && appointment.paymentExpiresAt ? (
+        <span className="text-xs font-medium text-amber-700">
+          Giữ chỗ đến{' '}
+          {new Date(appointment.paymentExpiresAt).toLocaleTimeString('vi-VN', {
+            hour: '2-digit',
+            minute: '2-digit',
+            timeZone: 'Asia/Ho_Chi_Minh',
+          })}{' '}
+          · thanh toán trong 20 phút
+        </span>
+      ) : appointment.source === 'backend' && appointment.paymentStatus === 'paid' ? (
+        <span className="text-xs font-semibold text-emerald-700">Đã thanh toán VNPay</span>
+      ) : remaining !== null && price !== null && remaining < price ? (
+        <span className="text-xs text-slate-600">Còn phải trả {money(remaining)}</span>
+      ) : null}
+    </div>
+  );
+}
+
 export function AppointmentsPage() {
   const { db, user, dispatch } = useHospital();
   const patient = user.role === 'patient';
@@ -44,18 +72,12 @@ export function AppointmentsPage() {
   const rows = getFilteredAppointments(db, user, { period, status, date, branchId, query }).filter(
     (a) =>
       user.role !== 'staff' ||
-      (['pending', 'confirmed'].includes(a.status) &&
-        a.paymentStatus === 'paid' &&
-        future(a.date, a.time)),
+      (['pending', 'awaiting_payment', 'confirmed'].includes(a.status) && future(a.date, a.time)),
   );
   const reviewCount =
     user.role === 'staff'
       ? db.appointments.filter(
-          (a) =>
-            a.branchId === user.branchId &&
-            a.status === 'pending' &&
-            a.paymentStatus === 'paid' &&
-            future(a.date, a.time),
+          (a) => a.branchId === user.branchId && a.status === 'pending' && future(a.date, a.time),
         ).length
       : 0;
   const cards = usePagination(rows, 8);
@@ -106,6 +128,12 @@ export function AppointmentsPage() {
   }
   function actions(a) {
     const record = db.records.find((r) => r.appointmentId === a.id && r.finalized);
+    const slotAvailable =
+      a.paymentStatus === 'paid' ||
+      !a.doctorId ||
+      db.schedulePreviews.some(
+        (day) => day.doctorId === a.doctorId && day.date === a.date && day.times.includes(a.time),
+      );
     return (
       <div className="flex flex-wrap gap-2 [&>a]:text-sm [&>a]:font-semibold [&>a]:text-sky-700 [&>button]:border-0 [&>button]:bg-transparent [&>button]:p-0 [&>button]:text-sm [&>button]:font-semibold [&>button]:text-sky-700">
         {patient && a.status === 'awaiting_payment' && a.paymentStatus === 'pending' && (
@@ -117,9 +145,15 @@ export function AppointmentsPage() {
             {payingId === a.id ? 'Đang mở VNPay…' : 'Thanh toán VNPay'}
           </button>
         )}
-        {receptionist && a.status === 'pending' && a.paymentStatus === 'paid' && (
+        {receptionist && a.status === 'pending' && (
           <>
-            <button onClick={() => open(a, 'confirmed')}>Chấp nhận</button>
+            {slotAvailable ? (
+              <button onClick={() => open(a, 'confirmed')}>Chấp nhận</button>
+            ) : (
+              <span className="text-xs font-medium text-amber-700">
+                Khung giờ đã được giữ cho lịch khác
+              </span>
+            )}
             <button className="text-red-600!" onClick={() => open(a, 'rejected')}>
               Từ chối
             </button>
@@ -159,11 +193,6 @@ export function AppointmentsPage() {
         )}
         {(patient || receptionist) && a.source === 'backend' && (
           <button onClick={() => setPricingId(a.id)}>Xem bảng giá & BHYT</button>
-        )}
-        {a.source === 'backend' && a.paymentStatus === 'paid' && (
-          <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-            Đã thanh toán VNPay
-          </span>
         )}
         {a.source === 'backend' && a.paymentStatus === 'refund_pending' && (
           <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
@@ -272,7 +301,7 @@ export function AppointmentsPage() {
         </div>
       )}
       {user.role === 'staff' && (
-        <div className="mb-5 grid gap-3 sm:grid-cols-2">
+        <div className="mb-5 grid gap-3 sm:grid-cols-3">
           <button
             type="button"
             onClick={() => setStatus('pending')}
@@ -281,7 +310,26 @@ export function AppointmentsPage() {
           >
             <span className="block text-sm font-semibold text-slate-600">Cần duyệt</span>
             <strong className="mt-1 block text-2xl text-brand-900">{reviewCount}</strong>
-            <span className="text-xs text-slate-500">Đã thanh toán · tại cơ sở của bạn</span>
+            <span className="text-xs text-slate-500">Yêu cầu mới · tại cơ sở của bạn</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatus('awaiting_payment')}
+            aria-pressed={status === 'awaiting_payment'}
+            className={`rounded-xl border p-4 text-left shadow-sm ${status === 'awaiting_payment' ? 'border-sky-400 bg-sky-50' : 'border-slate-200 bg-white'}`}
+          >
+            <span className="block text-sm font-semibold text-slate-600">Chờ thanh toán</span>
+            <strong className="mt-1 block text-2xl text-brand-900">
+              {
+                db.appointments.filter(
+                  (a) =>
+                    a.branchId === user.branchId &&
+                    a.status === 'awaiting_payment' &&
+                    future(a.date, a.time),
+                ).length
+              }
+            </strong>
+            <span className="text-xs text-slate-500">Khung giờ đang được giữ 20 phút</span>
           </button>
           <button
             type="button"
@@ -289,7 +337,7 @@ export function AppointmentsPage() {
             aria-pressed={status === 'confirmed'}
             className={`rounded-xl border p-4 text-left shadow-sm ${status === 'confirmed' ? 'border-sky-400 bg-sky-50' : 'border-slate-200 bg-white'}`}
           >
-            <span className="block text-sm font-semibold text-slate-600">Đã xác nhận</span>
+            <span className="block text-sm font-semibold text-slate-600">Đã thanh toán</span>
             <strong className="mt-1 block text-2xl text-brand-900">
               {
                 db.appointments.filter(
@@ -352,11 +400,7 @@ export function AppointmentsPage() {
                 </strong>
                 <small className="break-all font-mono text-xs text-slate-600">{a.id}</small>
                 <span>{a.serviceName}</span>
-                <small>
-                  {financialBalance(db, a).patientDue === null
-                    ? 'Chờ xác minh BHYT'
-                    : money(financialBalance(db, a).patientDue)}
-                </small>
+                <AppointmentAmount db={db} appointment={a} />
               </td>
               <td>
                 {a.patientName}
@@ -414,11 +458,7 @@ export function AppointmentsPage() {
                     </p>
                   )}
                   <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
-                    <strong>
-                      {financialBalance(db, a).patientDue === null
-                        ? 'Chờ xác minh BHYT'
-                        : money(financialBalance(db, a).patientDue)}
-                    </strong>
+                    <AppointmentAmount db={db} appointment={a} />
                     {actions(a)}
                   </div>
                 </div>
@@ -428,7 +468,7 @@ export function AppointmentsPage() {
               <Empty
                 text={
                   user.role === 'staff'
-                    ? 'Không có lịch đã thanh toán cần xử lý trong bộ lọc này.'
+                    ? 'Không có lịch cần xử lý trong bộ lọc này.'
                     : 'Không có lịch hẹn phù hợp.'
                 }
               />

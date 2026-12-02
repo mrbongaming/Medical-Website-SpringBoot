@@ -50,7 +50,10 @@ public class VnpayIpnController {
         }
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
-                .body(Map.of("status", attempt.getStatus()));
+                .body(Map.of("status", "paid".equals(attempt.getStatus())
+                        && attempt.getAppointment() != null
+                        && "refund_pending".equals(attempt.getAppointment().getPaymentStatus())
+                        ? "refund_pending" : attempt.getStatus()));
     }
 
     @GetMapping("/ipn")
@@ -60,7 +63,8 @@ public class VnpayIpnController {
         var attempt = repository.findByIdForUpdate(parameters.getOrDefault("vnp_TxnRef", "")).orElse(null);
         if (attempt == null) return response("01", "Order not found");
         if ("paid".equals(attempt.getStatus())) return response("02", "Order already confirmed");
-        if (!"pending".equals(attempt.getStatus())) return response("02", "Order already finalized");
+        if (!"pending".equals(attempt.getStatus()) && !"expired".equals(attempt.getStatus()))
+            return response("02", "Order already finalized");
 
         var expectedAmount = attempt.getAmount().movePointRight(2).toBigIntegerExact().toString();
         if (!expectedAmount.equals(parameters.get("vnp_Amount"))) {
@@ -70,27 +74,32 @@ public class VnpayIpnController {
         if (appointment == null) return response("01", "Appointment not found");
         var now = OffsetDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh"));
         var holdExpiresAt = appointment.getSlotHoldExpiresAt();
-        if (!"awaiting_payment".equals(appointment.getStatus())
-                || !"pending".equals(appointment.getPaymentStatus())
-                || attempt.getExpiresAt() == null
-                || !attempt.getExpiresAt().plusMinutes(PaymentAttempt.CALLBACK_GRACE_MINUTES).isAfter(now)
-                || holdExpiresAt == null
-                || !holdExpiresAt.plusMinutes(PaymentAttempt.CALLBACK_GRACE_MINUTES).isAfter(now)) {
+        boolean successful = "00".equals(parameters.get("vnp_ResponseCode"))
+                && "00".equals(parameters.get("vnp_TransactionStatus"));
+        boolean payable = "pending".equals(attempt.getStatus())
+                && "awaiting_payment".equals(appointment.getStatus())
+                && "pending".equals(appointment.getPaymentStatus())
+                && attempt.getExpiresAt() != null
+                && attempt.getExpiresAt().isAfter(now)
+                && holdExpiresAt != null
+                && holdExpiresAt.isAfter(now);
+        if (!payable && !successful) {
             attempt.markExpired();
             appointment.expireBookingPayment();
             return response("02", "Payment attempt expired or appointment is no longer payable");
         }
 
         var transactionId = parameters.getOrDefault("vnp_TransactionNo", "");
-        if ("00".equals(parameters.get("vnp_ResponseCode"))
-                && "00".equals(parameters.get("vnp_TransactionStatus"))) {
+        if (successful) {
             attempt.markPaid(transactionId);
-            appointment.confirmBookingPayment();
+            if (payable) appointment.confirmBookingPayment();
+            else appointment.markLatePaymentForRefund();
             jdbc.update("insert into payments (id, appointment_id, branch_id, amount, payment_date, "
                             + "method, reference, created_by, created_at, purpose) "
                             + "values (?, ?, ?, ?, ?, 'vnpay', ?, 'vnpay-ipn', utc_timestamp(6), 'booking_prepayment')",
                     "vnpay-" + attempt.getId(), appointment.getId(), appointment.getBranch().getId(),
                     attempt.getAmount(), now.toLocalDate(), attempt.getId());
+            if (!payable) return response("00", "Late payment recorded for refund");
             var recipient = appointment.getRecipient();
             var patientName = recipient == null
                     ? appointment.getBookedBy().getName()

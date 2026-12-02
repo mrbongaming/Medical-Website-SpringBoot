@@ -3,6 +3,7 @@ package com.example.backend.appointment.service;
 import com.example.backend.appointment.dto.AppointmentReviewRequest;
 import com.example.backend.appointment.entity.Appointment;
 import com.example.backend.appointment.repository.AppointmentRepository;
+import com.example.backend.schedule.DoctorAvailabilityService;
 import com.example.backend.user.entity.UserAccount;
 import com.example.backend.user.repository.UserAccountRepository;
 import java.time.Duration;
@@ -12,6 +13,7 @@ import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -24,12 +26,15 @@ public class AppointmentReviewService {
 
     private final AppointmentRepository appointments;
     private final UserAccountRepository userAccounts;
+    private final DoctorAvailabilityService availability;
 
     public AppointmentReviewService(
             AppointmentRepository appointments,
-            UserAccountRepository userAccounts) {
+            UserAccountRepository userAccounts,
+            DoctorAvailabilityService availability) {
         this.appointments = appointments;
         this.userAccounts = userAccounts;
+        this.availability = availability;
     }
 
     @Transactional
@@ -46,9 +51,10 @@ public class AppointmentReviewService {
                         HttpStatus.NOT_FOUND, "Không tìm thấy lịch hẹn."));
         requireBranchAccess(reviewer, role, appointment);
         if (!"pending".equals(appointment.getStatus())
-                || !"paid".equals(appointment.getPaymentStatus())) {
+                || !("not_due".equals(appointment.getPaymentStatus())
+                        || "paid".equals(appointment.getPaymentStatus()))) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Chỉ có thể duyệt lịch đang chờ đã thanh toán.");
+                    HttpStatus.CONFLICT, "Chỉ có thể duyệt lịch đang chờ nhân viên xác nhận.");
         }
 
         String status = request.status().trim();
@@ -62,7 +68,27 @@ public class AppointmentReviewService {
             LocalTime time = "facility".equals(appointment.getBookingMode())
                     ? validateFacilityTime(appointment, request.time())
                     : null;
-            appointment.confirmAppointment(jwt.getSubject(), reviewedAt, time);
+            if (appointment.getDoctor() != null && "not_due".equals(appointment.getPaymentStatus())) {
+                boolean free = availability.preview().stream().anyMatch(day ->
+                        day.doctorId().equals(appointment.getDoctor().getId())
+                                && day.date().equals(appointment.getAppointmentDate())
+                                && day.times().contains(appointment.getAppointmentTime()));
+                if (!free) throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Khung giờ đã được xác nhận cho lịch khác. Vui lòng từ chối yêu cầu này.");
+            }
+            if ("paid".equals(appointment.getPaymentStatus())) {
+                // Appointments paid under the previous flow remain reviewable.
+                appointment.confirmAppointment(jwt.getSubject(), reviewedAt, time);
+            } else {
+                appointment.approveForPayment(jwt.getSubject(), reviewedAt, time,
+                        reviewedAt.plusMinutes(20));
+            }
+            try {
+                appointments.flush();
+            } catch (DataIntegrityViolationException conflict) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Khung giờ vừa được giữ cho lịch khác.", conflict);
+            }
         } else if ("rejected".equals(status)) {
             String reason = request.reason() == null ? "" : request.reason().trim();
             if (reason.isEmpty()) {

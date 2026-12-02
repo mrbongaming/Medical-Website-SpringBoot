@@ -76,7 +76,18 @@ public class Appointment {
 
     public void confirmBookingPayment() {
         this.paymentStatus = "paid";
-        this.status = "pending";
+        this.status = "confirmed";
+    }
+
+    public void approveForPayment(String reviewerId, OffsetDateTime reviewedAt,
+            LocalTime time, OffsetDateTime expiresAt) {
+        if (time != null) this.appointmentTime = time;
+        this.status = "awaiting_payment";
+        this.paymentStatus = "pending";
+        this.slotHoldExpiresAt = expiresAt;
+        this.reason = "";
+        this.reviewedBy = reviewerId;
+        this.reviewedAt = reviewedAt;
     }
 
     public void confirmAppointment(String reviewerId, OffsetDateTime reviewedAt, LocalTime time) {
@@ -89,6 +100,7 @@ public class Appointment {
 
     public void rejectAppointment(String reviewerId, OffsetDateTime reviewedAt, String reason) {
         this.status = "rejected";
+        if ("paid".equals(this.paymentStatus)) this.paymentStatus = "refund_pending";
         this.reason = reason;
         this.reviewedBy = reviewerId;
         this.reviewedAt = reviewedAt;
@@ -104,5 +116,14 @@ public class Appointment {
         if (!"awaiting_payment".equals(status) || !"pending".equals(paymentStatus)) return;
         this.paymentStatus = "expired";
         this.status = "cancelled";
+        this.reason = "Quá 20 phút chưa thanh toán.";
+    }
+
+    public void markLatePaymentForRefund() {
+        if (!"paid".equals(paymentStatus)) {
+            this.status = "cancelled";
+            this.paymentStatus = "refund_pending";
+            this.reason = "Thanh toán được xác nhận sau khi hết hạn giữ chỗ; cần hoàn tiền.";
+        }
     }
 }
