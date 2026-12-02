@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { appointmentApi, authApi, profileApi, publicApi, setAccessToken } from '../api/client';
 import { emptyData } from '../data/emptyData';
+import { calculatePrice } from '../helpers/PricingHelpers';
 import { ToastStack } from '../components/ToastStack';
 import { HospitalContext } from './context';
 
@@ -66,6 +67,16 @@ function catalogState(catalogs) {
 function backendAppointment(item, user, db) {
   const doctor = db.doctors.find((row) => row.id === item.doctorId);
   const price = Number(item.quotedPrice || 0);
+  const items = [
+    {
+      serviceId: 'consultation',
+      name: item.serviceName,
+      unitPrice: price,
+      quantity: 1,
+      discountable: true,
+    },
+  ];
+  const insurance = { status: 'none' };
   return {
     id: item.id,
     patientId: item.patientId || user.id,
@@ -89,17 +100,10 @@ function backendAppointment(item, user, db) {
     createdAt: item.date,
     source: 'backend',
     billing: {
-      items: [
-        {
-          serviceId: 'consultation',
-          name: item.serviceName,
-          unitPrice: price,
-          quantity: 1,
-          discountable: true,
-        },
-      ],
-      insurance: { status: 'none' },
+      items,
+      insurance,
       promotion: null,
+      estimate: calculatePrice(items, insurance),
       finalized: null,
       settledAt: '',
       settlementId: '',
