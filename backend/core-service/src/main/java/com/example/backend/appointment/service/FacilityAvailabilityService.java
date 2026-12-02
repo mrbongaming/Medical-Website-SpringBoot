@@ -49,17 +49,28 @@ public class FacilityAvailabilityService {
     @Transactional(readOnly = true)
     public List<LocalDate> availableDates(String branchId, String patientId) {
         Branch branch = branch(branchId);
+        if (!branch.isActive() || branch.getServiceOpen() == null || branch.getServiceClose() == null
+                || Duration.between(branch.getServiceOpen(), branch.getServiceClose()).toMinutes() < SLOT_MINUTES) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cơ sở chưa cấu hình giờ tiếp nhận hợp lệ.");
+        }
         var from = LocalDate.now(ZONE).plusDays(1);
         var to = from.plusDays(118);
         var reserved = byDate(appointments.findReservedFacilityBookingsBetween(branchId, from, to));
         var patientTimes = byDate(appointments.findLivePatientBookingsBetween(patientId, from, to));
         var dates = new ArrayList<LocalDate>();
+        boolean hasOpenDay = false;
         for (var date = from; !date.isAfter(to); date = date.plusDays(1)) {
-            if (operatingSchedule.isOpen(branch, date)
-                    && !slots(branch, date, reserved.getOrDefault(date, List.of()),
-                            patientTimes.getOrDefault(date, List.of())).isEmpty()) {
+            if (!operatingSchedule.isOpen(branch, date)) continue;
+            hasOpenDay = true;
+            if (!slots(branch, date, reserved.getOrDefault(date, List.of()),
+                    patientTimes.getOrDefault(date, List.of())).isEmpty()) {
                 dates.add(date);
             }
+        }
+        if (!hasOpenDay) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Cơ sở chưa mở lịch tiếp nhận trong 119 ngày tới.");
         }
         return dates;
     }

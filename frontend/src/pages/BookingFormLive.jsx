@@ -49,13 +49,17 @@ export function BookingFormLive() {
       (!selectedPackage || row.specialtyId === selectedPackage.specialtyId),
   );
   const specialtyId = selectedPackage?.specialtyId || selectedDoctor?.specialtyId || '';
-  const days = db.schedulePreviews.filter((row) =>
-    row.doctorId === doctorId && row.date >= bookingWindow.min && row.date <= bookingWindow.max);
+  const days = db.schedulePreviews.filter(
+    (row) =>
+      row.doctorId === doctorId && row.date >= bookingWindow.min && row.date <= bookingWindow.max,
+  );
   const slots = days.find((row) => row.date === date)?.times || [];
   const price = selectedPackage?.price || selectedDoctor?.price || 0;
   const bookingPatientId = staffBooking ? matchedPatient?.id : user?.id;
-  const datesKey = effectiveBranchId && packageId && !doctorId && bookingPatientId
-    ? `${effectiveBranchId}|${packageId}|${bookingPatientId}|${datesRefresh}` : '';
+  const datesKey =
+    effectiveBranchId && packageId && !doctorId && bookingPatientId
+      ? `${effectiveBranchId}|${packageId}|${bookingPatientId}|${datesRefresh}`
+      : '';
   const availableDates = datesResult.key === datesKey ? datesResult.dates : [];
   const datesLoading = !!datesKey && datesResult.key !== datesKey;
   const datesError = datesResult.key === datesKey ? datesResult.error : '';
@@ -63,7 +67,8 @@ export function BookingFormLive() {
   useEffect(() => {
     if (!datesKey) return undefined;
     let active = true;
-    appointmentApi.availableDates(effectiveBranchId, staffBooking ? bookingPatientId : null)
+    appointmentApi
+      .availableDates(effectiveBranchId, staffBooking ? bookingPatientId : null)
       .then((dates) => {
         if (!active) return;
         setDatesResult({ key: datesKey, dates, error: '' });
@@ -74,7 +79,9 @@ export function BookingFormLive() {
         setDatesResult({ key: datesKey, dates: [], error: caught.message });
         setDate('');
       });
-    return () => { active = false; };
+    return () => {
+      active = false;
+    };
   }, [datesKey, effectiveBranchId, bookingPatientId, staffBooking]);
 
   const bookingName = staffBooking
@@ -287,12 +294,15 @@ export function BookingFormLive() {
                 setDate(e.target.value);
                 setTime('');
               }}
+              disabled={!days.length}
               className="rounded-lg border p-3"
             >
-              <option value="">Chọn ngày còn lịch</option>
+              <option value="">
+                {days.length ? 'Chọn ngày còn lịch' : 'Bác sĩ chưa có ngày còn lịch'}
+              </option>
               {days.map((row) => (
                 <option key={row.date} value={row.date}>
-                  {row.date}
+                  {row.date.split('-').reverse().join('/')}
                 </option>
               ))}
             </select>
@@ -314,24 +324,39 @@ export function BookingFormLive() {
                       : 'Chưa có ngày phù hợp'}
               </option>
               {availableDates.map((day) => (
-                <option key={day} value={day}>{day.split('-').reverse().join('/')}</option>
+                <option key={day} value={day}>
+                  {day.split('-').reverse().join('/')}
+                </option>
               ))}
             </select>
           )}
         </label>
-        {!doctorId && selectedPackage && !datesLoading && (datesError || !availableDates.length) && (
-          <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
-            {datesError || (bookingPatientId
-              ? 'Cơ sở hiện chưa có ngày tiếp nhận còn chỗ trong 119 ngày tới.'
-              : 'Hãy tìm tài khoản khách để xem ngày còn chỗ.')}
-            {bookingPatientId && (
-              <button type="button" className="ml-2 font-semibold underline"
-                onClick={() => setDatesRefresh((current) => current + 1)}>
-                Kiểm tra lại
-              </button>
-            )}
-          </div>
+        {doctorId && !days.length && (
+          <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            Bác sĩ hiện chưa có ngày khám trống trong 119 ngày tới. Vui lòng chọn bác sĩ khác
+            {selectedPackage ? ' hoặc để cơ sở sắp xếp bác sĩ.' : ' hoặc chọn một gói khám.'}
+          </p>
         )}
+        {!doctorId &&
+          selectedPackage &&
+          !datesLoading &&
+          (datesError || !availableDates.length) && (
+            <div className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+              {datesError ||
+                (bookingPatientId
+                  ? 'Cơ sở hiện chưa có ngày tiếp nhận còn chỗ trong 119 ngày tới.'
+                  : 'Hãy tìm tài khoản khách để xem ngày còn chỗ.')}
+              {bookingPatientId && (
+                <button
+                  type="button"
+                  className="ml-2 font-semibold underline"
+                  onClick={() => setDatesRefresh((current) => current + 1)}
+                >
+                  Kiểm tra lại
+                </button>
+              )}
+            </div>
+          )}
         {doctorId && (
           <label className="grid gap-1 font-semibold">
             Giờ khám
@@ -339,9 +364,12 @@ export function BookingFormLive() {
               required
               value={time}
               onChange={(e) => setTime(e.target.value)}
+              disabled={!date || !slots.length}
               className="rounded-lg border p-3"
             >
-              <option value="">Chọn giờ</option>
+              <option value="">
+                {date && !slots.length ? 'Ngày này đã hết giờ trống' : 'Chọn giờ'}
+              </option>
               {slots.map((slot) => (
                 <option key={slot} value={slot}>
                   {slot}
@@ -349,6 +377,11 @@ export function BookingFormLive() {
               ))}
             </select>
           </label>
+        )}
+        {doctorId && date && !slots.length && (
+          <p role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+            Ngày đã chọn không còn giờ khám trống. Vui lòng chọn ngày khác.
+          </p>
         )}
         <p className="rounded-lg bg-sky-50 p-3">
           Chi phí dự kiến: <strong>{Number(price).toLocaleString('vi-VN')} ₫</strong>
@@ -475,6 +508,7 @@ export function BookingFormLive() {
             submitting ||
             !['patient', 'staff'].includes(user?.role) ||
             (staffBooking && !matchedPatient) ||
+            (doctorId && !slots.includes(time)) ||
             (!doctorId && (datesLoading || !availableDates.includes(date)))
           }
           className="rounded-lg bg-sky-700 px-5 py-3 font-semibold text-white disabled:opacity-50"

@@ -17,6 +17,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import tools.jackson.databind.ObjectMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -59,6 +60,33 @@ class FacilityAvailabilityServiceTests {
 
         assertThat(service().availableTimes("branch-1", date, "patient-1", "appointment-1"))
                 .containsExactly(LocalTime.of(7, 30));
+    }
+
+    @Test
+    void bookingDatesReportInvalidReceptionHours() {
+        var branch = mock(Branch.class);
+        when(branch.isActive()).thenReturn(true);
+        when(branch.getServiceOpen()).thenReturn(LocalTime.of(7, 30));
+        when(branch.getServiceClose()).thenReturn(LocalTime.of(7, 45));
+        when(branches.findById("branch-1")).thenReturn(Optional.of(branch));
+
+        assertThatThrownBy(() -> service().availableDates("branch-1", "patient-1"))
+                .hasMessageContaining("chưa cấu hình giờ tiếp nhận hợp lệ");
+    }
+
+    @Test
+    void bookingDatesReportWhenEveryWeekdayIsClosed() {
+        var today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+        var branch = branch(LocalTime.of(7, 30), LocalTime.of(17, 0),
+                "{\"closedWeekdays\":[1,2,3,4,5,6,7]}");
+        when(branches.findById("branch-1")).thenReturn(Optional.of(branch));
+        when(appointments.findReservedFacilityBookingsBetween(
+                "branch-1", today.plusDays(1), today.plusDays(119))).thenReturn(List.of());
+        when(appointments.findLivePatientBookingsBetween(
+                "patient-1", today.plusDays(1), today.plusDays(119))).thenReturn(List.of());
+
+        assertThatThrownBy(() -> service().availableDates("branch-1", "patient-1"))
+                .hasMessageContaining("chưa mở lịch tiếp nhận trong 119 ngày tới");
     }
 
     private FacilityAvailabilityService service() {

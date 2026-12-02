@@ -16,7 +16,7 @@ spring:
     open-in-view: false
     properties:
       hibernate.dialect: ${HIBERNATE_DIALECT:org.hibernate.dialect.MariaDBDialect}
-      hibernate.jdbc.time_zone: UTC
+      # JDBC time_zone shifts MySQL TIME values, which makes opening hours invalid.
   jackson:
     time-zone: Asia/Ho_Chi_Minh
 
