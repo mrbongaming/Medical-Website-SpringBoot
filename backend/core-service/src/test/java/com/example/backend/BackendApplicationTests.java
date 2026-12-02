@@ -92,6 +92,7 @@ class BackendApplicationTests {
         var response = get("/api/public/payments/vnpay/status?txnRef=unknown");
 
         assertThat(response.statusCode()).isEqualTo(404);
+        assertThat(response.body()).contains("\"code\":\"payment_attempt_not_found\"");
     }
 
     @Test

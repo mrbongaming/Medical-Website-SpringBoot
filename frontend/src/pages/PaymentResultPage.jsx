@@ -33,7 +33,7 @@ export function PaymentResultPage() {
       } catch (requestError) {
         if (cancelled) return;
 
-        if (requestError.status === 404) {
+        if (requestError.code === 'payment_attempt_not_found') {
           setStatus('not_found');
           setError('');
         } else {

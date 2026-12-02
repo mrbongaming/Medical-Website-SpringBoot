@@ -2,6 +2,7 @@ package com.example.backend.payment;
 
 import java.util.Map;
 import org.springframework.http.CacheControl;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,7 +28,9 @@ public class VnpayIpnController {
         }
         var attempt = repository.findById(txnRef).orElse(null);
         if (attempt == null) {
-            return ResponseEntity.notFound().cacheControl(CacheControl.noStore()).build();
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .cacheControl(CacheControl.noStore())
+                    .body(Map.of("code", "payment_attempt_not_found", "status", "not_found"));
         }
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())

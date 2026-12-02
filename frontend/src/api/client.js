@@ -71,9 +71,11 @@ async function request(path, options = {}) {
       setAccessToken(null);
     }
     let message = '';
+    let code = '';
     try {
       const body = await response.json();
       message = body.message || body.detail || body.error || '';
+      code = body.code || '';
     } catch {
       // The gateway can return an empty error response when a service is unavailable.
     }
@@ -82,6 +84,7 @@ async function request(path, options = {}) {
     }
     const error = new Error(message || `Yêu cầu thất bại (HTTP ${response.status}).`);
     error.status = response.status;
+    error.code = code;
     throw error;
   }
 
