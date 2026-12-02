@@ -1,11 +1,11 @@
 import { BillingPanel } from '../components/BillingPanel';
 import { appointmentPrice, financialBalance } from '../helpers/PricingHelpers';
 import { insuranceStatuses } from '../helpers/InsuranceHelpers';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FiCalendar, FiMapPin } from 'react-icons/fi';
 import { useHospital } from '../state/context';
-import { isAdmin, future } from '../data/domain';
+import { facilityAvailableTimes, isAdmin, future } from '../data/domain';
 import { statuses } from '../data/constants';
 import { dateKey, money } from '../helpers/FormatHelpers';
 import { Alert } from '../components/Alert';
@@ -22,7 +22,7 @@ import { PriceBreakdown } from '../components/PriceBreakdown';
 import { usePagination } from '../hooks/usePagination';
 import { formatDate, name, recordBase } from '../helpers/ClinicalHelpers';
 import { getFilteredAppointments } from '../helpers/AppointmentHelpers';
-import { paymentApi } from '../api/client';
+import { appointmentApi, paymentApi } from '../api/client';
 
 function AppointmentAmount({ db, appointment }) {
   const price = appointmentPrice(appointment).patientDue;
@@ -65,6 +65,11 @@ export function AppointmentsPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [action, setAction] = useState(null);
+  const [availableTimes, setAvailableTimes] = useState([]);
+  const [loadingTimes, setLoadingTimes] = useState(false);
+  const [timesLoadFailed, setTimesLoadFailed] = useState(false);
+  const [selectedTime, setSelectedTime] = useState('');
+  const timesRequest = useRef(0);
   const [billingId, setBillingId] = useState('');
   const [pricingId, setPricingId] = useState('');
   const [payingId, setPayingId] = useState('');
@@ -85,6 +90,37 @@ export function AppointmentsPage() {
     setAction({ row, type });
     setError('');
     setSuccess('');
+    setSelectedTime('');
+    setAvailableTimes([]);
+    setTimesLoadFailed(false);
+    timesRequest.current += 1;
+    if (type === 'confirmed' && row.bookingMode === 'facility') loadAvailableTimes(row);
+  }
+  function closeAction() {
+    timesRequest.current += 1;
+    setAction(null);
+  }
+  async function loadAvailableTimes(row) {
+    const requestId = ++timesRequest.current;
+    setLoadingTimes(true);
+    setTimesLoadFailed(false);
+    try {
+      const times = row.source === 'backend'
+        ? await appointmentApi.availableTimes(row.id)
+        : facilityAvailableTimes(db, row);
+      if (requestId !== timesRequest.current) return;
+      const options = times.map((time) => String(time).slice(0, 5));
+      setAvailableTimes(options);
+      setSelectedTime((current) => (options.includes(current) ? current : ''));
+    } catch (e) {
+      if (requestId !== timesRequest.current) return;
+      setAvailableTimes([]);
+      setSelectedTime('');
+      setTimesLoadFailed(true);
+      setError(e.message);
+    } finally {
+      if (requestId === timesRequest.current) setLoadingTimes(false);
+    }
   }
   async function startVnpay(row) {
     setPayingId(row.id);
@@ -121,9 +157,11 @@ export function AppointmentsPage() {
             : 'Đã cập nhật lịch hẹn.',
       );
       setError('');
-      setAction(null);
+      closeAction();
     } catch (e) {
       setError(e.message);
+      if (action.type === 'confirmed' && action.row.bookingMode === 'facility')
+        await loadAvailableTimes(action.row);
     }
   }
   function actions(a) {
@@ -235,7 +273,7 @@ export function AppointmentsPage() {
           doctor
             ? 'Khám bệnh nhân đã được nhân viên duyệt và tiếp nhận; mở hồ sơ để xem lịch sử toàn hệ thống.'
             : user.role === 'staff'
-              ? 'Duyệt thông tin đăng ký và xác nhận bệnh nhân đã đến tại cơ sở của bạn.'
+              ? 'Duyệt hồ sơ, sắp xếp giờ tiếp nhận tại cơ sở rồi chờ khách thanh toán để hoàn tất lịch.'
               : 'Thông tin lịch khám, trạng thái và các bước tiếp theo.'
         }
       >
@@ -505,23 +543,81 @@ export function AppointmentsPage() {
       )}
       {action && (
         <Modal
-          title={action.type === 'pay' ? 'Xác nhận thu tiền mô phỏng' : 'Cập nhật lịch hẹn'}
-          close={() => setAction(null)}
+          title={
+            action.type === 'pay'
+              ? 'Xác nhận thu tiền mô phỏng'
+              : action.type === 'confirmed'
+                ? action.row.bookingMode === 'facility'
+                  ? 'Duyệt hồ sơ & chọn giờ tiếp nhận'
+                  : 'Duyệt hồ sơ & xác nhận lịch'
+                : 'Cập nhật lịch hẹn'
+          }
+          close={closeAction}
         >
-          <form onSubmit={submit}>
-            <p>
-              {action.row.patientName} · {formatDate(action.row.date)} · {action.row.time}
+          <form onSubmit={submit} className="space-y-4">
+            <p className="text-sm text-slate-700">
+              <strong>{action.row.patientName}</strong> · {formatDate(action.row.date)}
+              {action.row.time ? ` · ${action.row.time}` : ''}
             </p>
-            <p>{action.type === 'pay' ? money(action.row.price) : statuses[action.type]}</p>
+            <p className="text-sm text-slate-600">
+              {action.type === 'pay'
+                ? money(action.row.price)
+                : action.type === 'confirmed' && action.row.paymentStatus !== 'paid'
+                  ? 'Sau khi duyệt, giờ khám được giữ 20 phút để khách thanh toán.'
+                  : statuses[action.type]}
+            </p>
             {action.type === 'cancelled' && action.row.paymentStatus === 'paid' && (
               <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
                 Lịch đã thanh toán VNPay. Sau khi hủy, khoản tiền sẽ chờ nhân viên xử lý hoàn tiền.
               </p>
             )}
             {action.type === 'confirmed' && action.row.bookingMode === 'facility' && (
-              <Field label="Giờ tiếp nhận dự kiến">
-                <input name="time" type="time" required />
-              </Field>
+              <fieldset className="space-y-3">
+                <legend className="text-sm font-semibold text-slate-800">Giờ tiếp nhận còn trống</legend>
+                <p className="text-xs text-slate-500">
+                  Theo giờ hoạt động của cơ sở và các lịch đã giữ chỗ. Mỗi lượt cách nhau 30 phút.
+                </p>
+                {loadingTimes ? (
+                  <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600" role="status">
+                    Đang kiểm tra khung giờ…
+                  </p>
+                ) : availableTimes.length ? (
+                  <div className="grid max-h-56 grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-4">
+                    {availableTimes.map((time) => (
+                      <label key={time} className="cursor-pointer">
+                        <input
+                          className="peer sr-only"
+                          type="radio"
+                          name="time"
+                          value={time}
+                          checked={selectedTime === time}
+                          onChange={() => setSelectedTime(time)}
+                          required
+                        />
+                        <span className="flex min-h-11 items-center justify-center rounded-xl border border-slate-200 bg-white px-3 py-2 font-semibold text-slate-700 transition hover:border-sky-400 peer-checked:border-sky-600 peer-checked:bg-sky-50 peer-checked:text-sky-800 peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-sky-600">
+                          {time}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                ) : timesLoadFailed ? (
+                  <p className="rounded-xl bg-rose-50 p-4 text-sm text-rose-800" role="status">
+                    Không tải được giờ tiếp nhận. Vui lòng kiểm tra lại.
+                  </p>
+                ) : (
+                  <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900" role="status">
+                    Ngày này không còn giờ tiếp nhận phù hợp. Hãy từ chối yêu cầu và ghi rõ lý do để khách đặt ngày khác.
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="text-sm font-semibold text-sky-700 hover:text-sky-900"
+                  onClick={() => { setError(''); loadAvailableTimes(action.row); }}
+                  disabled={loadingTimes}
+                >
+                  Kiểm tra lại giờ trống
+                </button>
+              </fieldset>
             )}
             {['rejected', 'cancelled'].includes(action.type) && (
               <Field label="Lý do">
@@ -529,7 +625,10 @@ export function AppointmentsPage() {
               </Field>
             )}
             <Alert error={error} />
-            <button className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:pointer-events-none disabled:opacity-50">
+            <button
+              disabled={action.type === 'confirmed' && action.row.bookingMode === 'facility' && (loadingTimes || !selectedTime)}
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:pointer-events-none disabled:opacity-50"
+            >
               Xác nhận
             </button>
           </form>

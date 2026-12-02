@@ -8,6 +8,7 @@ import com.example.backend.appointment.service.AppointmentQueryService;
 import com.example.backend.appointment.service.AppointmentReviewService;
 import com.example.backend.user.repository.UserAccountRepository;
 import jakarta.validation.Valid;
+import java.time.LocalTime;
 import java.util.List;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -65,6 +66,12 @@ public class AppointmentController {
     public java.util.Map<String, String> create(@Valid @RequestBody CreateAppointmentRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         return java.util.Map.of("id", booking.book(request, jwt));
+    }
+
+    @GetMapping("/{appointmentId}/available-times")
+    public List<LocalTime> availableFacilityTimes(
+            @PathVariable String appointmentId, @AuthenticationPrincipal Jwt jwt) {
+        return reviews.availableFacilityTimes(appointmentId, jwt);
     }
 
     @PatchMapping("/{appointmentId}/review")

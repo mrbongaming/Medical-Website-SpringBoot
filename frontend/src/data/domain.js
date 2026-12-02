@@ -30,6 +30,29 @@ export const normalize = (text) =>
 const timeMinutes = (value) => +value.slice(0, 2) * 60 + +value.slice(3);
 const minutesTime = (value) =>
   `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
+export const facilityAvailableTimes = (db, appointment) => {
+  const branch = db.branches.find((row) => row.id === appointment.branchId);
+  const open = timeMinutes((branch?.serviceHours?.open || '07:30').slice(0, 5));
+  const close = timeMinutes((branch?.serviceHours?.close || '17:00').slice(0, 5));
+  const paymentDeadline = Date.now() + 20 * 60 * 1000;
+  const blocked = db.appointments.filter(
+    (row) =>
+      row.id !== appointment.id &&
+      row.date === appointment.date &&
+      row.time &&
+      ((row.bookingMode === 'facility' && row.branchId === appointment.branchId) ||
+        row.patientId === appointment.patientId) &&
+      live(row),
+  );
+  const times = [];
+  for (let minute = open; minute + 30 <= close; minute += 30) {
+    const time = minutesTime(minute);
+    if (new Date(`${appointment.date}T${time}:00+07:00`).getTime() <= paymentDeadline) continue;
+    if (blocked.some((row) => Math.abs(timeMinutes(row.time) - minute) < 30)) continue;
+    times.push(time);
+  }
+  return times;
+};
 const weekday = (date) => {
   const day = new Date(`${date}T12:00:00+07:00`).getUTCDay();
   return day || 7;
@@ -427,29 +450,9 @@ export function act(source, actorId, type, payload = {}) {
       );
       requireThat(p.status !== 'rejected' || p.reason?.trim(), 'Vui lòng nhập lý do từ chối.');
       if (p.status === 'confirmed' && a.bookingMode === 'facility') {
-        const branch = db.branches.find((b) => b.id === a.branchId);
-        const open = branch?.serviceHours?.open || '07:30';
-        const close = branch?.serviceHours?.close || '17:00';
         requireThat(
-          /^\d{2}:\d{2}$/.test(p.time || '') && p.time >= open && p.time <= close,
-          'Giờ tiếp nhận phải nằm trong giờ hoạt động của cơ sở.',
-        );
-        requireThat(future(a.date, p.time), 'Giờ tiếp nhận phải ở tương lai.');
-        requireThat(
-          !db.appointments.some(
-            (other) =>
-              other.id !== a.id &&
-              other.patientId === a.patientId &&
-              other.date === a.date &&
-              other.time &&
-              live(other) &&
-              Math.abs(
-                +other.time.slice(0, 2) * 60 +
-                  +other.time.slice(3) -
-                  (+p.time.slice(0, 2) * 60 + +p.time.slice(3)),
-              ) < 30,
-          ),
-          'Bệnh nhân đã có lịch trùng thời gian này.',
+          facilityAvailableTimes(db, a).includes(p.time),
+          'Khung giờ tiếp nhận không còn khả dụng. Vui lòng chọn giờ khác.',
         );
         a.time = p.time;
         a.scheduledBy = user.id;

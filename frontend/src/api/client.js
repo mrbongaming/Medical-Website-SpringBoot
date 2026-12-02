@@ -157,6 +157,7 @@ export const publicApi = {
 
 export const appointmentApi = {
   currentUser: () => request('/api/appointments'),
+  availableTimes: (id) => request(`/api/appointments/${encodeURIComponent(id)}/available-times`),
   lookupPatient: (phone) =>
     request(`/api/appointments/patients/lookup?phone=${encodeURIComponent(phone)}`),
   create: (payload) =>

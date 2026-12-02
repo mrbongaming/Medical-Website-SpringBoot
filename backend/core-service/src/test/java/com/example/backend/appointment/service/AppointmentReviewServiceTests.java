@@ -72,6 +72,37 @@ class AppointmentReviewServiceTests {
     }
 
     @Test
+    void listsOnlyUnreservedFacilityTimesAndAvoidsPatientOverlap() {
+        var appointment = pendingFacilityAppointment();
+        var date = appointment.getAppointmentDate();
+        when(appointments.findById("appointment-1")).thenReturn(Optional.of(appointment));
+        when(appointments.findReservedFacilityTimes("branch-1", date, "appointment-1"))
+                .thenReturn(List.of(LocalTime.of(10, 0)));
+        when(appointments.findLiveAppointmentTimes("patient-1", date, "appointment-1"))
+                .thenReturn(List.of(LocalTime.of(11, 0)));
+
+        var times = service.availableFacilityTimes("appointment-1", jwt);
+
+        assertThat(times).contains(LocalTime.of(7, 30), LocalTime.of(9, 30), LocalTime.of(10, 30))
+                .doesNotContain(LocalTime.of(10, 0), LocalTime.of(11, 0), LocalTime.of(17, 0));
+    }
+
+    @Test
+    void refusesFacilityTimeThatBecameReservedBeforeApproval() {
+        var appointment = pendingFacilityAppointment();
+        when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
+        when(appointments.findReservedFacilityTimes(
+                "branch-1", appointment.getAppointmentDate(), "appointment-1"))
+                .thenReturn(List.of(LocalTime.of(10, 0)));
+
+        assertThatThrownBy(() -> service.review("appointment-1",
+                new AppointmentReviewRequest("confirmed", null, LocalTime.of(10, 0)), jwt))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Khung giờ tiếp nhận không còn khả dụng");
+        verify(appointment, never()).approveForPayment(any(), any(), any(), any());
+    }
+
+    @Test
     void rejectsAppointmentWhenReasonIsMissing() {
         var appointment = pendingAppointment();
         when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
@@ -144,9 +175,6 @@ class AppointmentReviewServiceTests {
         when(appointment.getBookedBy()).thenReturn(patient);
         when(appointment.getAppointmentDate()).thenReturn(date);
         when(patient.getId()).thenReturn("patient-1");
-        when(appointments.findLiveAppointmentTimes(
-                "patient-1", date, "appointment-1"))
-                .thenReturn(List.of());
         when(appointment.getBranch().getServiceOpen()).thenReturn(LocalTime.of(7, 30));
         when(appointment.getBranch().getServiceClose()).thenReturn(LocalTime.of(17, 0));
         return appointment;

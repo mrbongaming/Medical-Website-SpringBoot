@@ -12,6 +12,8 @@ import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
@@ -35,6 +37,25 @@ public class AppointmentReviewService {
         this.appointments = appointments;
         this.userAccounts = userAccounts;
         this.availability = availability;
+    }
+
+    @Transactional(readOnly = true)
+    public List<LocalTime> availableFacilityTimes(String appointmentId, Jwt jwt) {
+        var reviewer = userAccounts.findById(jwt.getSubject())
+                .filter(UserAccount::isActive)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
+        String role = jwt.getClaimAsString("role");
+        requireReviewerRole(reviewer, role);
+        var appointment = appointments.findById(appointmentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        requireBranchAccess(reviewer, role, appointment);
+        if (!"facility".equals(appointment.getBookingMode())
+                || !"pending".equals(appointment.getStatus())
+                || !("not_due".equals(appointment.getPaymentStatus())
+                        || "paid".equals(appointment.getPaymentStatus()))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT);
+        }
+        return facilityTimes(appointment);
     }
 
     @Transactional
@@ -131,6 +152,14 @@ public class AppointmentReviewService {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Cần nhập giờ tiếp nhận dự kiến.");
         }
+        if (!facilityTimes(appointment).contains(time)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Khung giờ tiếp nhận không còn khả dụng. Vui lòng chọn giờ khác.");
+        }
+        return time;
+    }
+
+    private List<LocalTime> facilityTimes(Appointment appointment) {
         var branch = appointment.getBranch();
         LocalTime open = branch.getServiceOpen() == null
                 ? LocalTime.of(7, 30)
@@ -138,27 +167,30 @@ public class AppointmentReviewService {
         LocalTime close = branch.getServiceClose() == null
                 ? LocalTime.of(17, 0)
                 : branch.getServiceClose();
-        if (time.isBefore(open) || time.isAfter(close)) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Giờ tiếp nhận phải nằm trong giờ hoạt động của cơ sở.");
-        }
-        if (!LocalDateTime.of(appointment.getAppointmentDate(), time)
-                .isAfter(LocalDateTime.now(BUSINESS_ZONE))) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST, "Giờ tiếp nhận phải ở tương lai.");
-        }
+        var date = appointment.getAppointmentDate();
+        var now = LocalDateTime.now(BUSINESS_ZONE);
+        if (!close.isAfter(open) || date.isBefore(now.toLocalDate())) return List.of();
 
-        String patientId = appointment.getBookedBy().getId();
-        boolean overlaps = appointments.findLiveAppointmentTimes(
-                        patientId, appointment.getAppointmentDate(), appointment.getId())
-                .stream()
-                .anyMatch(existing -> Math.abs(Duration.between(existing, time).toMinutes())
-                        < APPOINTMENT_INTERVAL_MINUTES);
-        if (overlaps) {
-            throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Bệnh nhân đã có lịch trùng thời gian này.");
+        var reserved = appointments.findReservedFacilityTimes(branch.getId(), date, appointment.getId());
+        var patientAppointments = appointments.findLiveAppointmentTimes(
+                appointment.getBookedBy().getId(), date, appointment.getId());
+        var result = new ArrayList<LocalTime>();
+        for (int seconds = open.toSecondOfDay();
+                seconds + APPOINTMENT_INTERVAL_MINUTES * 60 <= close.toSecondOfDay();
+                seconds += APPOINTMENT_INTERVAL_MINUTES * 60) {
+            var time = LocalTime.ofSecondOfDay(seconds);
+            // Staff must leave the complete payment window before today's visit.
+            if (!LocalDateTime.of(date, time).isAfter(now.plusMinutes(20))) continue;
+            LocalTime slot = time;
+            if (reserved.stream().anyMatch(existing -> overlaps(existing, slot))
+                    || patientAppointments.stream().anyMatch(existing -> overlaps(existing, slot))) continue;
+            result.add(slot);
         }
-        return time;
+        return result;
+    }
+
+    private static boolean overlaps(LocalTime first, LocalTime second) {
+        return Math.abs(Duration.between(first, second).toMinutes()) < APPOINTMENT_INTERVAL_MINUTES;
     }
 
     private static void requireReviewerRole(UserAccount reviewer, String role) {

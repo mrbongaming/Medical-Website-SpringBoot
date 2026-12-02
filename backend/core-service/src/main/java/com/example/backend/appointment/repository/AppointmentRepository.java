@@ -3,6 +3,7 @@ package com.example.backend.appointment.repository;
 import com.example.backend.appointment.entity.Appointment;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -64,6 +65,21 @@ public interface AppointmentRepository extends JpaRepository<Appointment, String
             """)
     List<java.time.LocalTime> findLiveAppointmentTimes(
             @Param("patientId") String patientId,
+            @Param("date") LocalDate date,
+            @Param("appointmentId") String appointmentId);
+
+    @Query("""
+            select appointment.appointmentTime from Appointment appointment
+            where appointment.branch.id = :branchId
+              and appointment.bookingMode = 'facility'
+              and appointment.appointmentDate = :date
+              and appointment.appointmentTime is not null
+              and appointment.id <> :appointmentId
+              and (appointment.status in ('awaiting_payment', 'confirmed')
+                   or (appointment.status = 'pending' and appointment.paymentStatus = 'paid'))
+            """)
+    List<LocalTime> findReservedFacilityTimes(
+            @Param("branchId") String branchId,
             @Param("date") LocalDate date,
             @Param("appointmentId") String appointmentId);
 }
