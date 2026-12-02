@@ -325,11 +325,15 @@ route cần đăng nhập.
 
 ## 5. Build, test và chạy
 
-Mở **Command Prompt** tại thư mục `backend`, chạy test toàn bộ reactor:
+Mở **Command Prompt** tại thư mục `backend`, chạy test và kiểm tra JaCoCo cho toàn bộ reactor:
 
 ```bat
-mvnw.cmd test
+mvnw.cmd verify
 ```
+
+JaCoCo tạo báo cáo tại `<module>/target/site/jacoco/index.html` và yêu cầu mỗi module
+đạt ít nhất 50% line coverage. Lệnh `test` chỉ chạy test, không tạo báo cáo hoặc
+kiểm tra ngưỡng coverage.
 
 Mở bốn cửa sổ **Command Prompt**, chạy lệnh sau trong từng cửa sổ. Nếu cửa sổ mới
 chưa ở đúng thư mục thì chạy `cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\backend`
