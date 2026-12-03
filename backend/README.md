@@ -21,17 +21,17 @@ Các luồng xác minh email, chào mừng và đặt lại mật khẩu đượ
 nghiệp vụ trong `antam_auth.notification_outbox`. Relay của `auth-service` định kỳ
 gửi các event `PENDING` lên CloudAMQP; `notification-service` nhận queue
 `antam.notification.email.v1` và gửi email. Cấu hình `RABBITMQ_URL` bằng AMQPS URL
-của CloudAMQP trong `backend/.env`; nếu chưa cấu hình, hai service vẫn chạy nhưng
+của CloudAMQP trong `backend/.env`; nếu chưa cấu hình, để biến này trống trong
+file `.env` (không giữ URL mẫu), hai service vẫn chạy nhưng
 relay/consumer không hoạt động.
 
 ## 1. Cấu hình `.env` cho XAMPP
 
 Bật **MySQL** trong XAMPP Control Panel. Tất cả câu lệnh trong tài liệu này được
 thực hiện bằng **Command Prompt (`cmd.exe`)**, không phải PowerShell. Mở Command
-Prompt rồi chuyển đến thư mục backend:
+Prompt rồi chuyển đến thư mục `backend` trong repo đã clone:
 
 ```bat
-cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\backend
 copy .env.example .env
 ```
 
@@ -228,10 +228,10 @@ Sau khi đổi `JWT_SECRET`, khởi động lại ít nhất `auth-service` và 
 Sau khi đổi `INTERNAL_API_KEY`, khởi động lại `notification-service`.
 
 Frontend đã đọc biến này từ `frontend/.env`; file `.env` của backend không truyền
-biến sang frontend. Tạo file bằng Command Prompt:
+biến sang frontend. Từ thư mục `backend`, tạo file bằng Command Prompt:
 
 ```bat
-cd /d C:\Users\Admin\Desktop\practic\springboot\frontend
+cd ..\frontend
 copy .env.example .env
 ```
 
@@ -335,9 +335,8 @@ JaCoCo tạo báo cáo tại `<module>/target/site/jacoco/index.html` và yêu c
 đạt ít nhất 50% line coverage. Lệnh `test` chỉ chạy test, không tạo báo cáo hoặc
 kiểm tra ngưỡng coverage.
 
-Mở bốn cửa sổ **Command Prompt**, chạy lệnh sau trong từng cửa sổ. Nếu cửa sổ mới
-chưa ở đúng thư mục thì chạy `cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\backend`
-trước:
+Mở bốn cửa sổ **Command Prompt** tại thư mục `backend`, chạy một lệnh trong mỗi
+cửa sổ:
 
 ```bat
 mvnw.cmd -pl notification-service spring-boot:run

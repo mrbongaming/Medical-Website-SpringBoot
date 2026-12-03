@@ -1,87 +1,48 @@
-# Frontend Bệnh viện An Tâm
+# Frontend An Tâm
 
-Frontend React/Vite gọi backend thông qua API Gateway tại `http://localhost:8080`.
+Giao diện React 19/Vite 8 cho người bệnh, bác sĩ, nhân viên và quản trị. Frontend gọi backend qua API Gateway; xem [README gốc](../README.md) để cài đặt toàn hệ thống.
 
-## Cấu hình `.env`
+## Yêu cầu và khởi động
 
-Mọi câu lệnh dưới đây đều chạy bằng **Command Prompt (`cmd.exe`)**.
+- Node.js `20.19+` hoặc `22.12+` và npm.
+- API Gateway đang chạy tại `http://localhost:8080` (hoặc URL được cấu hình riêng).
+
+Chạy trong **Command Prompt (`cmd.exe`)**, từ thư mục gốc repo:
 
 ```bat
-cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\frontend
+cd frontend
 copy .env.example .env
+npm ci
+npm run dev
 ```
 
-Với cấu hình chạy trên máy hiện tại, nội dung `frontend\.env` là:
+Mở URL do Vite in ra, thường là <http://localhost:5173>. File `frontend/.env` mặc định chứa:
 
 ```dotenv
 VITE_API_BASE_URL=http://localhost:8080
 ```
 
-Biến này chỉ cho frontend biết địa chỉ API Gateway. Thông tin MySQL, Gmail,
-Google Client ID và Client Secret nằm trong `backend\.env`, không đặt ở
-frontend.
+Sau khi sửa `.env`, khởi động lại Vite. Chỉ đặt URL gateway và các giá trị được phép công khai trong biến `VITE_*`; credential database, Google, email, Gemini và VNPay thuộc `backend/.env`.
 
-Sau khi sửa `.env`, dừng Vite bằng `Ctrl + C` rồi chạy lại `npm run dev`.
+## Các phần đã kết nối API
 
-## Chạy hệ thống
+- Danh mục công khai: cơ sở, chuyên khoa, khoa/phòng, bác sĩ và gói khám.
+- Đăng ký, đăng nhập, xác minh email, đặt lại mật khẩu và Google OAuth2 khi backend được cấu hình.
+- Xem ngày/giờ khả dụng, đặt lịch, duyệt/tiếp nhận/hủy lịch theo vai trò.
+- Xem và ghi hồ sơ khám theo quyền; cập nhật hồ sơ tài khoản.
+- Bắt đầu thanh toán VNPay trong môi trường sandbox khi có merchant credential.
+- Chatbot điều hướng, với Gemini là tùy chọn ở backend.
 
-Trước tiên bật MySQL trong XAMPP và chạy đủ bốn service backend theo hướng dẫn tại
-[`backend/README.md`](../backend/README.md). Sau đó mở một cửa sổ Command Prompt
-mới và chạy:
+Các màn hình quản trị, kho, BHYT, báo cáo và một số thao tác vận hành còn dùng dữ liệu demo hoặc chưa có API ghi. Thao tác chưa được backend hỗ trợ sẽ báo lỗi. Giao diện hiển thị trạng thái kết nối API và không tự thay dữ liệu danh mục backend bằng dữ liệu giả khi API lỗi.
 
-```bat
-cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\frontend
-npm ci
-npm run dev
-```
+## Kiểm tra và build
 
-Mở địa chỉ Vite in trên màn hình, thông thường là `http://localhost:5173`.
-
-Khi triển khai lên Vercel, đặt **Root Directory** là `frontend` và triển khai lại
-sau khi cập nhật mã. File `frontend/vercel.json` chuyển các đường dẫn ứng dụng như
-`/lich-hen` và `/tai-khoan` về `index.html` để React Router xử lý khi tải lại trang.
-
-`npm ci` cài đúng phiên bản thư viện trong `package-lock.json`. Chỉ cần chạy lần
-đầu, sau khi tải mã mới, hoặc khi `package-lock.json` thay đổi. Những lần chạy hằng
-ngày, nếu thư mục `node_modules` đã có, chỉ cần:
+Tại thư mục `frontend`:
 
 ```bat
-cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\frontend
-npm run dev
-```
-
-## Phần đã kết nối backend
-
-- Đăng ký và đăng nhập bằng email/mật khẩu.
-- Đăng nhập Google khi đã điền OAuth Client ID/Client Secret hợp lệ trong
-  `backend\.env`.
-- Khôi phục phiên đăng nhập bằng cookie `ANTAM_TOKEN`.
-- Đọc cơ sở, chuyên khoa, khoa/phòng, bác sĩ và gói khám từ MySQL qua `core-service`.
-- Đọc lịch hẹn của bệnh nhân đã đăng nhập từ `GET /api/appointments`.
-- Hiển thị chatbot ở mép phải cho người đã đăng nhập; chatbot chỉ điều hướng trong
-  hệ thống và luôn cảnh báo không được dùng AI để chẩn đoán bệnh.
-
-Trang đăng nhập hiển thị trạng thái backend. Khi gateway, service hoặc database
-không kết nối được, các trang danh mục công khai hiển thị lỗi và nút thử lại thay
-vì hiển thị dữ liệu demo. Nếu backend phản hồi nhưng các danh mục đều rỗng, giao
-diện báo chưa có dữ liệu trong database.
-Các kết quả thao tác thành công hoặc thất bại được hiển thị bằng toast ở góc trên
-bên phải; toast có thể đóng thủ công và tự biến mất sau vài giây.
-
-Đặt lịch và cập nhật hồ sơ đã gọi API backend. Các API ghi bệnh án, kho thuốc và
-quản trị vẫn chưa được triển khai; những thao tác đó sẽ báo rõ là chưa có API thay
-vì ghi dữ liệu giả vào trình duyệt. Frontend không còn seed hoặc fallback sang dữ
-liệu mock khi backend/database không khả dụng.
-
-## Kiểm tra frontend
-
-Chạy trong Command Prompt:
-
-```bat
-cd /d C:\Users\Admin\Desktop\j2ee\website-Build-solo\frontend
 npm run lint
-npm run build
 npm run format:check
+npm run build
 ```
 
-Không đưa file `.env` hoặc thông tin bí mật lên Git.
+`npm run preview` mở bản build trong `dist/` để kiểm tra cục bộ. Nếu triển khai frontend lên Vercel, đặt **Root Directory** là `frontend`; `vercel.json` xử lý tải lại các route của React Router. Cấu hình `VITE_API_BASE_URL` theo gateway công khai và cập nhật `CORS_ALLOWED_ORIGINS` ở backend cho đúng origin frontend.
