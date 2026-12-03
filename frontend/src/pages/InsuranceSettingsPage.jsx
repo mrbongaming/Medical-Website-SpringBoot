@@ -5,6 +5,7 @@ import { dateKey, money } from '../helpers/FormatHelpers';
 import { PageTitle } from '../components/PageTitle';
 import { Field } from '../components/Field';
 import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
 import { Modal } from '../components/Modal';
 import { Select } from '../components/Select';
 import { Table } from '../components/Table';
@@ -224,16 +225,15 @@ export function InsuranceSettingsPage() {
             ]}
             placeholder="Tất cả trạng thái"
           />
-          <button
-            type="button"
-            className="min-h-11 rounded-xl border border-slate-300 px-4 font-semibold text-slate-700"
+          <Button
+            variant="secondary"
             onClick={() => {
               setQuery('');
               setServiceStatus('');
             }}
           >
             Xóa bộ lọc
-          </button>
+          </Button>
         </div>
         {(() => {
           const services = db.serviceCatalog.filter(
@@ -265,15 +265,18 @@ export function InsuranceSettingsPage() {
                   <td>{item.active ? 'Đang hoạt động' : 'Ngừng sử dụng'}</td>
                   {user.role === 'superAdmin' && (
                     <td>
-                      <button
-                        className="font-semibold text-sky-700"
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="whitespace-nowrap"
+                        aria-label={`Sửa đơn giá ${item.name}`}
                         onClick={() => {
                           setService(item);
                           setError('');
                         }}
                       >
                         Sửa đơn giá
-                      </button>
+                      </Button>
                     </td>
                   )}
                 </tr>

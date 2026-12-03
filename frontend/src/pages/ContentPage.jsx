@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useHospital } from '../state/context';
 import { normalize } from '../data/domain';
 import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Modal } from '../components/Modal';
 import { PageTitle } from '../components/PageTitle';
@@ -57,16 +58,15 @@ export function ContentPage() {
           options={Object.entries(statusNames).map(([id, name]) => ({ id, name }))}
           placeholder="Tất cả trạng thái"
         />
-        <button
-          type="button"
-          className="min-h-11 rounded-xl border border-slate-300 px-4 font-semibold text-slate-700"
+        <Button
+          variant="secondary"
           onClick={() => {
             setQuery('');
             setStatus('');
           }}
         >
           Xóa bộ lọc
-        </button>
+        </Button>
       </section>
       <Alert error={error} success={success} />
       <Table
@@ -95,15 +95,18 @@ export function ContentPage() {
               </td>
               <td>
                 {editable ? (
-                  <button
-                    className="font-semibold text-sky-700"
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="whitespace-nowrap"
+                    aria-label={`Chỉnh sửa ${row.title}`}
                     onClick={() => {
                       setEditing(row);
                       setError('');
                     }}
                   >
                     Chỉnh sửa
-                  </button>
+                  </Button>
                 ) : (
                   <small className="text-slate-500">Chỉ xem</small>
                 )}

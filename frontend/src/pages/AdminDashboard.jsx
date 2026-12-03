@@ -159,7 +159,12 @@ export default function AdminDashboard({ kind }) {
                 key={label}
                 type="button"
                 onClick={() => setFilter((old) => ({ ...old, from, to: dateKey() }))}
-                className="min-h-9 rounded-full border border-slate-200 px-3 text-xs font-bold text-slate-600 hover:border-sky-400"
+                aria-pressed={filter.from === from && filter.to === dateKey()}
+                className={`min-h-9 rounded-full border px-3 text-xs font-bold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
+                  filter.from === from && filter.to === dateKey()
+                    ? 'border-sky-600 bg-sky-50 text-sky-800'
+                    : 'border-slate-200 bg-white text-slate-600 hover:border-sky-400 hover:bg-sky-50'
+                }`}
               >
                 {label}
               </button>
@@ -298,7 +303,7 @@ export default function AdminDashboard({ kind }) {
                   receiptRows,
                 )
               }
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-bold disabled:opacity-50"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 transition hover:border-sky-400 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 disabled:pointer-events-none disabled:opacity-50"
             >
               <FiDownload /> Xuất CSV
             </button>
@@ -379,7 +384,7 @@ export default function AdminDashboard({ kind }) {
                   appointmentRows,
                 )
               }
-              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 px-4 text-sm font-bold disabled:opacity-50"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-bold text-slate-800 transition hover:border-sky-400 hover:bg-sky-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 disabled:pointer-events-none disabled:opacity-50"
             >
               <FiDownload /> Xuất CSV
             </button>

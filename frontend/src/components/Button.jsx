@@ -3,6 +3,8 @@ const variants = {
   secondary:
     'border border-slate-300 bg-white text-slate-800 hover:border-sky-400 hover:bg-sky-50 focus-visible:outline-sky-700',
   danger: 'bg-red-700 text-white hover:bg-red-800 focus-visible:outline-red-700',
+  outlineDanger:
+    'border border-red-200 bg-white text-red-700 hover:border-red-400 hover:bg-red-50 focus-visible:outline-red-700',
   ghost: 'bg-transparent text-sky-800 hover:bg-sky-50 focus-visible:outline-sky-700',
 };
 
@@ -22,5 +24,11 @@ export function Button({
   className = '',
   ...props
 }) {
-  return <Component className={buttonClass(variant, size, className)} {...props} />;
+  return (
+    <Component
+      className={buttonClass(variant, size, className)}
+      {...(Component === 'button' ? { type: 'button' } : {})}
+      {...props}
+    />
+  );
 }

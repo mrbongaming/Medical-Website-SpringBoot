@@ -115,7 +115,7 @@ function Chatbox() {
             ))}
             {sending && (
               <p className="w-fit rounded-2xl rounded-bl-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-500">
-                Đang tìm trong hệ thống…
+                Đang suy nghĩ…
               </p>
             )}
             {error && (

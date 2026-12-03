@@ -4,6 +4,7 @@ import { useHospital } from '../state/context';
 import { inBranch, normalize } from '../data/domain';
 import { money } from '../helpers/FormatHelpers';
 import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Modal } from '../components/Modal';
 import { PageTitle } from '../components/PageTitle';
@@ -21,6 +22,7 @@ export function ManagementPage({ entity }) {
   const [activeState, setActiveState] = useState('');
   const [editing, setEditing] = useState(null);
   const [deleting, setDeleting] = useState(null);
+  const [removing, setRemoving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [createdBranchId, setCreatedBranchId] = useState('');
@@ -47,6 +49,8 @@ export function ManagementPage({ entity }) {
     )
     .sort((a, b) => (a.name || a.id).localeCompare(b.name || b.id));
   async function remove() {
+    if (!deleting || removing) return;
+    setRemoving(true);
     try {
       await dispatch('remove', { entity, id: deleting.id });
       setDeleting(null);
@@ -56,6 +60,8 @@ export function ManagementPage({ entity }) {
       );
     } catch (e) {
       setError(e.message);
+    } finally {
+      setRemoving(false);
     }
   }
   return (
@@ -65,8 +71,7 @@ export function ManagementPage({ entity }) {
         description="Thông tin thống nhất theo cơ sở và phạm vi quản lý."
       >
         {!(entity === 'branches' && user.role !== 'superAdmin') && (
-          <button
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:pointer-events-none disabled:opacity-50"
+          <Button
             onClick={() => {
               setSuccess('');
               setCreatedBranchId('');
@@ -87,7 +92,7 @@ export function ManagementPage({ entity }) {
             }}
           >
             + Thêm mới
-          </button>
+          </Button>
         )}
       </PageTitle>
       <div className="mb-5 grid gap-4 rounded-xl border border-slate-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -118,9 +123,9 @@ export function ManagementPage({ entity }) {
           placeholder="Tất cả trạng thái"
         />
         {(query || branchId || activeState) && (
-          <button
-            type="button"
-            className="min-h-11 rounded-xl border border-slate-300 bg-white px-4 font-semibold text-slate-700 hover:border-sky-400 hover:text-sky-700"
+          <Button
+            variant="secondary"
+            className="w-full lg:w-auto"
             onClick={() => {
               setQuery('');
               setBranchId('');
@@ -128,7 +133,7 @@ export function ManagementPage({ entity }) {
             }}
           >
             Xóa bộ lọc
-          </button>
+          </Button>
         )}
       </div>
       <Alert success={success} />
@@ -213,20 +218,35 @@ export function ManagementPage({ entity }) {
                 {row.active === false ? 'Ngừng hoạt động' : 'Hoạt động'}
               </span>
             </td>
-            <td>
-              <div className="flex flex-wrap gap-2 [&>a]:text-sm [&>a]:font-semibold [&>a]:text-sky-700 [&>button]:border-0 [&>button]:bg-transparent [&>button]:p-0 [&>button]:text-sm [&>button]:font-semibold [&>button]:text-sky-700">
-                <button onClick={() => setEditing(row)}>Sửa</button>
-                {!(entity === 'branches' && user.role !== 'superAdmin') && (
-                  <button
-                    className="text-red-600!"
-                    onClick={() => {
-                      setDeleting(row);
-                      setError('');
-                    }}
-                  >
-                    {entity === 'users' ? 'Ngừng hoạt động' : 'Xóa'}
-                  </button>
-                )}
+            <td className="min-w-64">
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="whitespace-nowrap"
+                  aria-label={`Sửa ${row.name || row.code || row.id}`}
+                  onClick={() => {
+                    setSuccess('');
+                    setEditing(row);
+                  }}
+                >
+                  Sửa
+                </Button>
+                {!(entity === 'branches' && user.role !== 'superAdmin') &&
+                  !(entity === 'users' && row.active === false) && (
+                    <Button
+                      size="sm"
+                      variant="outlineDanger"
+                      className="whitespace-nowrap"
+                      aria-label={`${entity === 'users' ? 'Ngừng hoạt động' : 'Xóa'} ${row.name || row.code || row.id}`}
+                      onClick={() => {
+                        setDeleting(row);
+                        setError('');
+                      }}
+                    >
+                      {entity === 'users' ? 'Ngừng hoạt động' : 'Xóa'}
+                    </Button>
+                  )}
               </div>
             </td>
           </tr>
@@ -257,7 +277,9 @@ export function ManagementPage({ entity }) {
       {deleting && (
         <Modal
           title={entity === 'users' ? 'Ngừng hoạt động tài khoản' : 'Xóa dữ liệu'}
-          close={() => setDeleting(null)}
+          close={() => {
+            if (!removing) setDeleting(null);
+          }}
         >
           <p>
             {entity === 'users'
@@ -265,12 +287,9 @@ export function ManagementPage({ entity }) {
               : `Xóa ${deleting.name || deleting.id}? Dữ liệu đã có liên kết sẽ không được xóa; hãy ngừng hoạt động trong biểu mẫu sửa.`}
           </p>
           <Alert error={error} />
-          <button
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:pointer-events-none disabled:opacity-50 bg-red-600 text-white hover:bg-red-700"
-            onClick={remove}
-          >
-            {entity === 'users' ? 'Xác nhận ngừng' : 'Xác nhận xóa'}
-          </button>
+          <Button variant="danger" disabled={removing} onClick={remove}>
+            {removing ? 'Đang xử lý…' : entity === 'users' ? 'Xác nhận ngừng' : 'Xác nhận xóa'}
+          </Button>
         </Modal>
       )}
     </>

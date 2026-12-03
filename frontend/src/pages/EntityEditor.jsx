@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useHospital } from '../state/context';
 import { inBranch } from '../data/domain';
 import { Alert } from '../components/Alert';
+import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Modal } from '../components/Modal';
 import { Select } from '../components/Select';
@@ -29,6 +30,7 @@ export function EntityEditor({ entity, initial, close, saved }) {
     membershipsText: initial.memberships?.join(', ') || '',
   });
   const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
   const placeholders = {
     name: 'Nhập tên hiển thị',
     phone: 'VD: 0901234567',
@@ -63,6 +65,7 @@ export function EntityEditor({ entity, initial, close, saved }) {
   }
   async function submit(e) {
     e.preventDefault();
+    if (saving) return;
     const values = { ...row };
     delete values.consultationLanguagesText;
     delete values.patientGroupsText;
@@ -81,11 +84,15 @@ export function EntityEditor({ entity, initial, close, saved }) {
       values.certifications = list(row.certificationsText);
       values.memberships = list(row.membershipsText);
     }
+    setSaving(true);
+    setError('');
     try {
       await dispatch('save', { entity, id: initial.id, values });
       saved();
     } catch (e) {
       setError(e.message);
+    } finally {
+      setSaving(false);
     }
   }
   return (
@@ -310,16 +317,17 @@ export function EntityEditor({ entity, initial, close, saved }) {
         </div>
         <Alert error={error} />
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
-          <button
-            type="button"
-            className="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 font-semibold text-sky-800 hover:bg-sky-50 sm:w-auto"
+          <Button
+            variant="secondary"
+            className="w-full sm:w-auto"
             onClick={close}
+            disabled={saving}
           >
             Đóng
-          </button>
-          <button className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:pointer-events-none disabled:opacity-50 sm:w-auto">
-            Lưu dữ liệu
-          </button>
+          </Button>
+          <Button type="submit" className="w-full sm:w-auto" disabled={saving}>
+            {saving ? 'Đang lưu…' : 'Lưu dữ liệu'}
+          </Button>
         </div>
       </form>
     </Modal>
