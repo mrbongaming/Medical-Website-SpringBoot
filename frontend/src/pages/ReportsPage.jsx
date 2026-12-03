@@ -192,7 +192,7 @@ export default function ReportsPage() {
         }
       />
       <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:p-6 [&>h2]:mb-4 [&>h2]:text-xl [&>h2]:font-bold [&>h2]:text-brand-900 space-y-4">
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3 mb-4">
           <strong>Khoảng thời gian</strong>
           {[
             ['Hôm nay', dateKey()],

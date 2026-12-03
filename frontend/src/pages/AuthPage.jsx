@@ -58,7 +58,7 @@ export function AuthPage() {
           <br />
           Sự tận tâm của chúng tôi.
         </h1>
-        <div className="mb-8 grid size-16 place-items-center rounded-2xl bg-white/15 text-4xl">
+        <div className="mb-8 grid size-16 place-items-center rounded-2xl bg-white/15 text-4xl mt-4">
           ✚
         </div>
       </div>

@@ -52,7 +52,7 @@ export function ProfilePage() {
           </Field>
         </div>
         <Alert error={error} success={success} />
-        <button className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:pointer-events-none disabled:opacity-50">
+        <button className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:pointer-events-none disabled:opacity-50 mt-4">
           Lưu thay đổi
         </button>
         {user.role === 'patient' && (
