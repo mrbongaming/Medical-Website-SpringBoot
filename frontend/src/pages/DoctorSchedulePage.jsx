@@ -23,7 +23,7 @@ export function DoctorSchedulePage() {
         title="Lịch làm việc của tôi"
         description="Lịch khám được cơ sở sắp xếp và cập nhật."
       />
-      <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm sm:grid-cols-2 lg:grid-cols-4 mb-4">
         <Field label="Từ ngày">
           <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         </Field>
