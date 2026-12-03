@@ -184,9 +184,6 @@ export function PublicLayout() {
             <Link to="/dang-nhap">Không gian nhân sự</Link>
           </div>
         </div>
-        <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8 border-t border-slate-200 py-5 text-sm text-slate-500">
-          © An Tâm · Tài khoản bệnh nhân và danh mục công khai được kết nối qua backend.
-        </div>
       </footer>
     </>
   );

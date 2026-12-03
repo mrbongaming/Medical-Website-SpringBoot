@@ -58,22 +58,9 @@ export function AuthPage() {
           <br />
           Sự tận tâm của chúng tôi.
         </h1>
-        <p>Đăng nhập bằng tài khoản lưu trong MySQL qua backend Spring Boot.</p>
         <div className="mb-8 grid size-16 place-items-center rounded-2xl bg-white/15 text-4xl">
           ✚
         </div>
-        <p>
-          Trạng thái dữ liệu danh mục:{' '}
-          <strong>
-            {apiState === 'connected'
-              ? 'đã kết nối'
-              : apiState === 'empty'
-                ? 'đã kết nối, chưa có dữ liệu'
-                : apiState === 'connecting'
-                  ? 'đang kiểm tra'
-                  : 'chưa kết nối'}
-          </strong>
-        </p>
       </div>
       <section className="bg-white p-5 sm:p-8 [&>h2]:mb-4 [&>h2]:text-xl [&>h2]:font-bold [&>h2]:text-brand-900">
         <div className="flex gap-2 overflow-x-auto border-b border-slate-200 pb-px [&>button]:min-h-11 [&>button]:shrink-0 [&>button]:border-b-2 [&>button]:border-transparent [&>button]:px-4 [&>button]:font-semibold [&>button]:text-slate-500">
@@ -142,9 +129,6 @@ export function AuthPage() {
             Tiếp tục với Google
           </Button>
         </div>
-        <p className="mt-5 text-sm text-slate-500">
-          Tài khoản bệnh nhân được xác thực và lưu trong MySQL.
-        </p>
       </section>
     </div>
   );
