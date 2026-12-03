@@ -178,6 +178,8 @@ export const appointmentApi = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+  receive: (id) =>
+    request(`/api/appointments/${encodeURIComponent(id)}/receive`, { method: 'POST' }),
   cancel: (id, reason) =>
     request(`/api/appointments/${encodeURIComponent(id)}/cancel`, {
       method: 'PATCH',

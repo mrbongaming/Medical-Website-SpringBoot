@@ -5,6 +5,7 @@ import com.example.backend.appointment.dto.AppointmentReviewRequest;
 import com.example.backend.appointment.dto.CreateAppointmentRequest;
 import com.example.backend.appointment.service.AppointmentBookingService;
 import com.example.backend.appointment.service.AppointmentQueryService;
+import com.example.backend.appointment.service.AppointmentReceptionService;
 import com.example.backend.appointment.service.AppointmentReviewService;
 import com.example.backend.appointment.service.FacilityAvailabilityService;
 import com.example.backend.user.repository.UserAccountRepository;
@@ -32,17 +33,20 @@ public class AppointmentController {
     private final AppointmentQueryService service;
     private final AppointmentBookingService booking;
     private final AppointmentReviewService reviews;
+    private final AppointmentReceptionService reception;
     private final FacilityAvailabilityService facilities;
     private final UserAccountRepository users;
 
     public AppointmentController(
             AppointmentQueryService service,
             AppointmentBookingService booking,
-            AppointmentReviewService reviews, FacilityAvailabilityService facilities,
+            AppointmentReviewService reviews, AppointmentReceptionService reception,
+            FacilityAvailabilityService facilities,
             UserAccountRepository users) {
         this.service = service;
         this.booking = booking;
         this.reviews = reviews;
+        this.reception = reception;
         this.facilities = facilities;
         this.users = users;
     }
@@ -109,6 +113,13 @@ public class AppointmentController {
             @Valid @RequestBody AppointmentReviewRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         reviews.review(appointmentId, request, jwt);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/{appointmentId}/receive")
+    public ResponseEntity<Void> receive(@PathVariable String appointmentId,
+            @AuthenticationPrincipal Jwt jwt) {
+        reception.receive(appointmentId, jwt);
         return ResponseEntity.noContent().build();
     }
 

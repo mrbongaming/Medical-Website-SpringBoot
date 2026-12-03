@@ -78,11 +78,13 @@ export function AppointmentsPage() {
   const [billingId, setBillingId] = useState('');
   const [pricingId, setPricingId] = useState('');
   const [payingId, setPayingId] = useState('');
+  const [receivingId, setReceivingId] = useState('');
   const pricingAppointment = db.appointments.find((row) => row.id === pricingId);
   const rows = getFilteredAppointments(db, user, { period, status, date, branchId, query }).filter(
     (a) =>
       user.role !== 'staff' ||
-      (['pending', 'awaiting_payment', 'confirmed'].includes(a.status) && future(a.date, a.time)),
+      (['pending', 'awaiting_payment', 'confirmed'].includes(a.status) &&
+        (future(a.date, a.time) || (a.status === 'confirmed' && a.date === dateKey()))),
   );
   const reviewCount =
     user.role === 'staff'
@@ -146,6 +148,19 @@ export function AppointmentsPage() {
     } catch (e) {
       setError(e.message);
       setPayingId('');
+    }
+  }
+  async function receiveAppointment(row) {
+    setReceivingId(row.id);
+    setError('');
+    setSuccess('');
+    try {
+      await dispatch('receive', { id: row.id });
+      setSuccess('Đã tiếp nhận bệnh nhân. Bác sĩ có thể bắt đầu khám.');
+    } catch (e) {
+      setError(e.message);
+    } finally {
+      setReceivingId('');
     }
   }
   async function createDemo() {
@@ -287,6 +302,18 @@ export function AppointmentsPage() {
         {(patient || receptionist) && a.source === 'backend' && (
           <button onClick={() => setPricingId(a.id)}>Xem bảng giá & BHYT</button>
         )}
+        {receptionist &&
+          a.source === 'backend' &&
+          a.status === 'confirmed' &&
+          a.date === dateKey() &&
+          !a.billing.receivedAt && (
+            <button disabled={receivingId === a.id} onClick={() => receiveAppointment(a)}>
+              {receivingId === a.id ? 'Đang tiếp nhận…' : 'Xác nhận tiếp nhận'}
+            </button>
+          )}
+        {receptionist && a.status === 'confirmed' && a.billing.receivedAt && (
+          <span className="text-sm font-semibold text-emerald-700">Đã tiếp nhận</span>
+        )}
         {a.source === 'backend' && a.paymentStatus === 'refund_pending' && (
           <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
             Chờ xử lý hoàn tiền
@@ -328,7 +355,7 @@ export function AppointmentsPage() {
           doctor
             ? 'Khám bệnh nhân đã được nhân viên duyệt và tiếp nhận; mở hồ sơ để xem lịch sử toàn hệ thống.'
             : user.role === 'staff'
-              ? 'Duyệt hồ sơ, sắp xếp giờ tiếp nhận tại cơ sở rồi chờ khách thanh toán để hoàn tất lịch.'
+              ? 'Duyệt lịch và sắp xếp giờ khám. Khi bệnh nhân đến, mở mục Đã thanh toán để xác nhận tiếp nhận.'
               : 'Thông tin lịch khám, trạng thái và các bước tiếp theo.'
         }
       >
@@ -467,11 +494,11 @@ export function AppointmentsPage() {
                     a.branchId === user.branchId &&
                     a.status === 'confirmed' &&
                     a.paymentStatus === 'paid' &&
-                    future(a.date, a.time),
+                    a.date >= dateKey(),
                 ).length
               }
             </strong>
-            <span className="text-xs text-slate-500">Lịch sắp tới</span>
+            <span className="text-xs text-slate-500">Lịch từ hôm nay</span>
           </button>
         </div>
       )}

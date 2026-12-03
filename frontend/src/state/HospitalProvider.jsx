@@ -356,6 +356,11 @@ export default function HospitalProvider({ children }) {
       await loadBackendAppointments(backendUser);
       return;
     }
+    if (type === 'receive') {
+      await appointmentApi.receive(payload.id);
+      await loadBackendAppointments(backendUser);
+      return;
+    }
     if (type === 'appointment' && payload.status === 'cancelled') {
       await appointmentApi.cancel(payload.id, payload.reason);
       try {
