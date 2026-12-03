@@ -3,7 +3,7 @@ import { appointmentPrice, financialBalance } from '../helpers/PricingHelpers';
 import { insuranceStatuses } from '../helpers/InsuranceHelpers';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { FiCalendar, FiMapPin } from 'react-icons/fi';
+import { FiCalendar, FiInfo, FiMapPin } from 'react-icons/fi';
 import { useHospital } from '../state/context';
 import { facilityAvailableTimes, isAdmin, future } from '../data/domain';
 import { statuses } from '../data/constants';
@@ -234,104 +234,194 @@ export function AppointmentsPage() {
             ),
         )
       : [];
+  const staffFilterClass = (selected) =>
+    `min-h-28 rounded-2xl border-2 p-4 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 ${
+      selected
+        ? 'border-sky-600 bg-sky-50 shadow-sm'
+        : 'border-slate-200 bg-white hover:border-sky-300 hover:bg-sky-50'
+    }`;
   function actions(a) {
     const record = db.records.find((r) => r.appointmentId === a.id && r.finalized);
+    const today = dateKey();
     const slotAvailable =
       a.paymentStatus === 'paid' ||
       !a.doctorId ||
       db.schedulePreviews.some(
         (day) => day.doctorId === a.doctorId && day.date === a.date && day.times.includes(a.time),
       );
+    const actionBase =
+      'inline-flex min-h-11 w-full items-center justify-center rounded-xl px-4 py-2.5 text-center text-sm font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-600 sm:w-auto';
+    const primaryAction = `${actionBase} border border-sky-700 bg-sky-700 text-white shadow-sm hover:bg-sky-800 disabled:cursor-not-allowed disabled:border-slate-200 disabled:bg-slate-100 disabled:text-slate-500 disabled:shadow-none`;
+    const secondaryAction = `${actionBase} border border-slate-300 bg-white text-slate-800 hover:border-sky-500 hover:bg-sky-50`;
+    const dangerAction = `${actionBase} border border-red-200 bg-white text-red-700 hover:border-red-400 hover:bg-red-50`;
+    const mutedAction = `${actionBase} cursor-not-allowed border border-slate-200 bg-slate-100 text-slate-500`;
+    let guidance = null;
+    if (user.role === 'staff') {
+      if (a.status === 'pending') {
+        guidance = slotAvailable
+          ? ['amber', 'Lịch đang chờ duyệt. Kiểm tra thông tin rồi chấp nhận hoặc từ chối.']
+          : ['amber', 'Khung giờ đã được giữ cho lịch khác. Hãy từ chối và ghi rõ lý do.'];
+      } else if (a.status === 'awaiting_payment') {
+        guidance = ['amber', 'Đã duyệt lịch. Cần bệnh nhân thanh toán trước khi tiếp nhận.'];
+      } else if (a.status === 'confirmed' && a.billing.receivedAt) {
+        guidance = ['green', 'Đã tiếp nhận. Bác sĩ có thể bắt đầu khám.'];
+      } else if (a.status === 'confirmed' && a.date === today) {
+        guidance = ['blue', 'Khi bệnh nhân đến quầy, xác nhận tiếp nhận để bác sĩ có thể khám.'];
+      } else if (a.status === 'confirmed' && a.date > today) {
+        guidance = [
+          'slate',
+          `Có thể tiếp nhận vào ngày khám (${formatDate(a.date)}) khi bệnh nhân đến.`,
+        ];
+      } else if (a.status === 'confirmed') {
+        guidance = ['amber', 'Đã qua ngày khám và lịch này chưa được tiếp nhận.'];
+      }
+    } else if (doctor && a.status === 'confirmed' && !a.billing.receivedAt) {
+      guidance = ['amber', 'Nhân viên cần xác nhận bệnh nhân đã đến trước khi bắt đầu khám.'];
+    } else if (patient && a.status === 'confirmed') {
+      guidance = a.billing.receivedAt
+        ? ['green', 'Cơ sở đã tiếp nhận bạn. Vui lòng chờ đến lượt khám.']
+        : ['blue', `Lịch đã xác nhận. Đến quầy tiếp nhận vào ngày ${formatDate(a.date)}.`];
+    }
+    const guidanceTone = {
+      amber: 'border-amber-200 bg-amber-50 text-amber-900',
+      blue: 'border-sky-200 bg-sky-50 text-sky-900',
+      green: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+      slate: 'border-slate-200 bg-slate-50 text-slate-700',
+    };
     return (
-      <div className="flex flex-wrap gap-2 [&>a]:text-sm [&>a]:font-semibold [&>a]:text-sky-700 [&>button]:border-0 [&>button]:bg-transparent [&>button]:p-0 [&>button]:text-sm [&>button]:font-semibold [&>button]:text-sky-700">
-        {patient && a.status === 'awaiting_payment' && a.paymentStatus === 'pending' && (
-          <button
-            className="rounded-lg bg-emerald-600! px-3! py-2! text-white! disabled:cursor-wait disabled:opacity-60"
-            disabled={payingId === a.id}
-            onClick={() => startVnpay(a)}
+      <div className="min-w-0 space-y-3">
+        {guidance && (
+          <p
+            className={`flex items-start gap-2 rounded-xl border px-3 py-2.5 text-sm leading-5 ${guidanceTone[guidance[0]]}`}
           >
-            {payingId === a.id ? 'Đang mở VNPay…' : 'Thanh toán VNPay'}
-          </button>
+            <FiInfo className="mt-0.5 shrink-0" aria-hidden="true" />
+            <span>{guidance[1]}</span>
+          </p>
         )}
-        {receptionist && a.status === 'pending' && (
-          <>
-            {slotAvailable ? (
-              <button onClick={() => open(a, 'confirmed')}>Chấp nhận</button>
-            ) : (
-              <span className="text-xs font-medium text-amber-700">
-                Khung giờ đã được giữ cho lịch khác
-              </span>
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+          {patient && a.status === 'awaiting_payment' && a.paymentStatus === 'pending' && (
+            <button
+              type="button"
+              className={primaryAction}
+              disabled={payingId === a.id}
+              onClick={() => startVnpay(a)}
+            >
+              {payingId === a.id ? 'Đang mở VNPay…' : 'Thanh toán VNPay'}
+            </button>
+          )}
+          {receptionist && a.status === 'pending' && (
+            <>
+              {slotAvailable ? (
+                <button
+                  type="button"
+                  className={primaryAction}
+                  onClick={() => open(a, 'confirmed')}
+                >
+                  Duyệt lịch
+                </button>
+              ) : (
+                <button type="button" className={mutedAction} disabled>
+                  Chưa thể duyệt
+                </button>
+              )}
+              <button type="button" className={dangerAction} onClick={() => open(a, 'rejected')}>
+                Từ chối
+              </button>
+            </>
+          )}
+          {receptionist && a.status === 'awaiting_payment' && (
+            <button type="button" className={mutedAction} disabled>
+              Chờ thanh toán
+            </button>
+          )}
+          {receptionist &&
+            a.bookingMode === 'facility' &&
+            a.source !== 'backend' &&
+            a.status === 'confirmed' &&
+            a.billing.receivedAt &&
+            !future(a.date, a.time) && (
+              <button type="button" className={primaryAction} onClick={() => open(a, 'completed')}>
+                Đánh dấu đã khám
+              </button>
             )}
-            <button className="text-red-600!" onClick={() => open(a, 'rejected')}>
-              Từ chối
-            </button>
-          </>
-        )}
-        {receptionist &&
-          a.bookingMode === 'facility' &&
-          a.status === 'confirmed' &&
-          a.billing.receivedAt &&
-          !future(a.date, a.time) && (
-            <button onClick={() => open(a, 'completed')}>Đánh dấu đã khám</button>
+          {doctor && a.status === 'confirmed' && a.billing.receivedAt && (
+            <Link className={primaryAction} to={'/bac-si-lam-viec/kham/' + a.id}>
+              Bắt đầu khám
+            </Link>
           )}
-        {doctor && a.status === 'confirmed' && a.billing.receivedAt && (
-          <Link className="font-bold text-sky-700" to={'/bac-si-lam-viec/kham/' + a.id}>
-            Khám
-          </Link>
-        )}
-        {doctor && a.status === 'confirmed' && !a.billing.receivedAt && (
-          <span className="text-sm text-slate-500" title="Nhân viên chưa tiếp nhận bệnh nhân">
-            Khám · chờ tiếp nhận
-          </span>
-        )}
-        {['awaiting_payment', 'pending', 'confirmed'].includes(a.status) &&
-          !a.billing.receivedAt &&
-          (isAdmin(user) || patient) &&
-          future(a.date, a.time) && (
-            <button className="text-red-600!" onClick={() => open(a, 'cancelled')}>
-              Hủy lịch
+          {doctor && a.status === 'confirmed' && !a.billing.receivedAt && (
+            <button type="button" className={mutedAction} disabled>
+              Chờ tiếp nhận
             </button>
           )}
-        {isAdmin(user) &&
-          a.status === 'confirmed' &&
-          !a.billing.receivedAt &&
-          !future(a.date, a.time) && <button onClick={() => open(a, 'absent')}>Vắng mặt</button>}
-        {(patient || receptionist) && a.source !== 'backend' && (
-          <button onClick={() => setBillingId(a.id)}>Chi phí & BHYT</button>
-        )}
-        {(patient || receptionist) && a.source === 'backend' && (
-          <button onClick={() => setPricingId(a.id)}>Xem bảng giá & BHYT</button>
-        )}
-        {receptionist &&
-          a.source === 'backend' &&
-          a.status === 'confirmed' &&
-          a.date === dateKey() &&
-          !a.billing.receivedAt && (
-            <button disabled={receivingId === a.id} onClick={() => receiveAppointment(a)}>
-              {receivingId === a.id ? 'Đang tiếp nhận…' : 'Xác nhận tiếp nhận'}
+          {receptionist &&
+            a.source === 'backend' &&
+            a.status === 'confirmed' &&
+            !a.billing.receivedAt && (
+              <button
+                type="button"
+                className={a.date === today ? primaryAction : mutedAction}
+                disabled={a.date !== today || receivingId === a.id}
+                onClick={() => receiveAppointment(a)}
+              >
+                {receivingId === a.id
+                  ? 'Đang tiếp nhận…'
+                  : a.date === today
+                    ? 'Xác nhận tiếp nhận'
+                    : 'Tiếp nhận vào ngày khám'}
+              </button>
+            )}
+          {['awaiting_payment', 'pending', 'confirmed'].includes(a.status) &&
+            !a.billing.receivedAt &&
+            (isAdmin(user) || patient) &&
+            future(a.date, a.time) && (
+              <button type="button" className={dangerAction} onClick={() => open(a, 'cancelled')}>
+                Hủy lịch
+              </button>
+            )}
+          {isAdmin(user) &&
+            a.source !== 'backend' &&
+            a.status === 'confirmed' &&
+            !a.billing.receivedAt &&
+            !future(a.date, a.time) && (
+              <button type="button" className={dangerAction} onClick={() => open(a, 'absent')}>
+                Đánh dấu vắng mặt
+              </button>
+            )}
+          {(patient || receptionist) && a.source !== 'backend' && (
+            <button type="button" className={secondaryAction} onClick={() => setBillingId(a.id)}>
+              Chi phí & BHYT
             </button>
           )}
-        {receptionist && a.status === 'confirmed' && a.billing.receivedAt && (
-          <span className="text-sm font-semibold text-emerald-700">Đã tiếp nhận</span>
-        )}
-        {a.source === 'backend' && a.paymentStatus === 'refund_pending' && (
-          <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
-            Chờ xử lý hoàn tiền
-          </span>
-        )}
-        {isAdmin(user) && a.status === 'completed' && (
-          <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">
-            {financialBalance(db, a).settled ? 'Đã thanh toán' : 'Chưa thanh toán'}
-          </span>
-        )}
-        {(patient || doctor) && record && (
-          <Link className="font-bold text-sky-700" to={recordBase(user) + '/' + record.id}>
-            Xem kết quả →
-          </Link>
-        )}
-        {doctor && (
-          <Link to={'/bac-si-lam-viec/ho-so?patientId=' + a.patientId}>Xem hồ sơ bệnh án</Link>
-        )}
+          {(patient || receptionist) && a.source === 'backend' && (
+            <button type="button" className={secondaryAction} onClick={() => setPricingId(a.id)}>
+              Xem bảng giá & BHYT
+            </button>
+          )}
+          {a.source === 'backend' && a.paymentStatus === 'refund_pending' && (
+            <span className="rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+              Chờ xử lý hoàn tiền
+            </span>
+          )}
+          {isAdmin(user) && a.status === 'completed' && (
+            <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-1 text-xs font-bold text-slate-700">
+              {financialBalance(db, a).settled ? 'Đã thanh toán' : 'Chưa thanh toán'}
+            </span>
+          )}
+          {(patient || doctor) && record && (
+            <Link className={secondaryAction} to={recordBase(user) + '/' + record.id}>
+              Xem kết quả →
+            </Link>
+          )}
+          {doctor && (
+            <Link
+              className={secondaryAction}
+              to={'/bac-si-lam-viec/ho-so?patientId=' + a.patientId}
+            >
+              Xem hồ sơ bệnh án
+            </Link>
+          )}
+        </div>
       </div>
     );
   }
@@ -455,7 +545,7 @@ export function AppointmentsPage() {
             type="button"
             onClick={() => setStatus('pending')}
             aria-pressed={status === 'pending'}
-            className={`rounded-xl border p-4 text-left shadow-sm ${status === 'pending' ? 'border-sky-400 bg-sky-50' : 'border-slate-200 bg-white'}`}
+            className={staffFilterClass(status === 'pending')}
           >
             <span className="block text-sm font-semibold text-slate-600">Cần duyệt</span>
             <strong className="mt-1 block text-2xl text-brand-900">{reviewCount}</strong>
@@ -465,7 +555,7 @@ export function AppointmentsPage() {
             type="button"
             onClick={() => setStatus('awaiting_payment')}
             aria-pressed={status === 'awaiting_payment'}
-            className={`rounded-xl border p-4 text-left shadow-sm ${status === 'awaiting_payment' ? 'border-sky-400 bg-sky-50' : 'border-slate-200 bg-white'}`}
+            className={staffFilterClass(status === 'awaiting_payment')}
           >
             <span className="block text-sm font-semibold text-slate-600">Chờ thanh toán</span>
             <strong className="mt-1 block text-2xl text-brand-900">
@@ -484,7 +574,7 @@ export function AppointmentsPage() {
             type="button"
             onClick={() => setStatus('confirmed')}
             aria-pressed={status === 'confirmed'}
-            className={`rounded-xl border p-4 text-left shadow-sm ${status === 'confirmed' ? 'border-sky-400 bg-sky-50' : 'border-slate-200 bg-white'}`}
+            className={staffFilterClass(status === 'confirmed')}
           >
             <span className="block text-sm font-semibold text-slate-600">Đã thanh toán</span>
             <strong className="mt-1 block text-2xl text-brand-900">
@@ -498,7 +588,7 @@ export function AppointmentsPage() {
                 ).length
               }
             </strong>
-            <span className="text-xs text-slate-500">Lịch từ hôm nay</span>
+            <span className="text-xs text-slate-500">Tiếp nhận vào đúng ngày khám</span>
           </button>
         </div>
       )}
@@ -606,7 +696,7 @@ export function AppointmentsPage() {
                       {a.reason}
                     </p>
                   )}
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-4 border-t border-slate-100 pt-4">
+                  <div className="mt-5 grid gap-4 border-t border-slate-200 pt-4 lg:grid-cols-[minmax(10rem,12rem)_minmax(0,1fr)] lg:gap-6">
                     <AppointmentAmount db={db} appointment={a} />
                     {actions(a)}
                   </div>

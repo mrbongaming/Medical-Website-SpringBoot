@@ -36,10 +36,12 @@ export function RecordEditor({ appointment }) {
   );
   const [purchaseChoice, setPurchaseChoice] = useState(record?.purchaseChoice || 'undecided');
   const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [selectedHistory, setSelectedHistory] = useState(null);
   const allowNavigation = useRef(false);
+  const submitting = useRef(false);
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
       dirty &&
@@ -61,6 +63,9 @@ export function RecordEditor({ appointment }) {
     .sort((a, b) => b.date.localeCompare(a.date));
   async function submit(e) {
     e.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true;
+    setSaving(true);
     try {
       const finalized = e.nativeEvent.submitter?.value === 'complete';
       allowNavigation.current = finalized;
@@ -87,6 +92,9 @@ export function RecordEditor({ appointment }) {
     } catch (e) {
       allowNavigation.current = false;
       setError(e.message);
+    } finally {
+      submitting.current = false;
+      setSaving(false);
     }
   }
   return (
@@ -191,16 +199,20 @@ export function RecordEditor({ appointment }) {
             <Alert error={error} success={success} />
             <div className="mt-6 flex flex-wrap items-center gap-3">
               <button
+                type="submit"
                 className="inline-flex min-h-11 items-center justify-center rounded-lg border border-slate-300 bg-white px-5 py-2.5 font-semibold text-sky-800 hover:bg-sky-50"
                 value="draft"
+                disabled={saving}
               >
-                Lưu nháp
+                {saving ? 'Đang lưu…' : 'Lưu nháp'}
               </button>
               <button
+                type="submit"
                 className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:pointer-events-none disabled:opacity-50"
                 value="complete"
+                disabled={saving}
               >
-                Hoàn tất buổi khám
+                {saving ? 'Đang lưu…' : 'Hoàn tất buổi khám'}
               </button>
               {dirty && <span className="text-slate-500">Có thay đổi chưa lưu</span>}
             </div>

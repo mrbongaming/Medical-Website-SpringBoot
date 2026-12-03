@@ -5,6 +5,7 @@ import com.example.backend.user.repository.UserAccountRepository;
 import com.example.backend.appointment.repository.AppointmentRepository;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -147,8 +148,22 @@ public class MedicalRecordController {
                 where appointment_id = ? and doctor_id = ? and finalized = false
                 """, input.symptoms(), input.diagnosis(), input.notes(), input.followUp(),
                 input.finalized(), appointmentId, doctor.getDoctor().getId());
-        if (updated == 0)
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Hồ sơ đã hoàn tất hoặc không tồn tại.");
+        if (updated == 0) {
+            Integer existing = jdbc.queryForObject("""
+                    select count(*) from medical_records where appointment_id = ?
+                    """, Integer.class, appointmentId);
+            if (existing != null && existing > 0)
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "Hồ sơ đã hoàn tất hoặc không thuộc bác sĩ phụ trách.");
+            jdbc.update("""
+                    insert into medical_records (id, appointment_id, patient_user_id, branch_id,
+                        doctor_id, record_date, symptoms, diagnosis, notes, follow_up_date, finalized)
+                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """, "rec-" + UUID.randomUUID(), appointmentId, appointment.getBookedBy().getId(),
+                    appointment.getBranch().getId(), doctor.getDoctor().getId(),
+                    appointment.getAppointmentDate(), input.symptoms(), input.diagnosis(),
+                    input.notes(), input.followUp(), input.finalized());
+        }
         if (input.finalized()) {
             jdbc.update("""
                     update appointments set status = 'completed', version = version + 1
