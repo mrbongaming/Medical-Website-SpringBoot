@@ -39,7 +39,7 @@ import { AuditPage } from './pages/AuditPage';
 import { AlertsPage } from './pages/AlertsPage';
 import { ContentPage } from './pages/ContentPage';
 import { AiChatbox } from './components/AiChatbox';
-const ReportsPage = lazy(() => import('./pages/ReportsPage'));
+const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 
 const router = createBrowserRouter(
   createRoutesFromElements(
@@ -88,7 +88,15 @@ const router = createBrowserRouter(
             index
             element={
               <Suspense fallback={<p>Đang tải thống kê…</p>}>
-                <ReportsPage />
+                <AdminDashboard kind="appointments" />
+              </Suspense>
+            }
+          />
+          <Route
+            path="doanh-thu"
+            element={
+              <Suspense fallback={<p>Đang tải doanh thu…</p>}>
+                <AdminDashboard kind="revenue" />
               </Suspense>
             }
           />

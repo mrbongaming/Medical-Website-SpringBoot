@@ -11,6 +11,9 @@ export function EntityEditor({ entity, initial, close, saved }) {
   const { db, user, dispatch } = useHospital();
   const [row, setRow] = useState({
     ...initial,
+    ...(entity === 'doctors' && !initial.id && user.role === 'branchAdmin'
+      ? { price: 200000 }
+      : {}),
     ...(entity === 'schedules'
       ? {
           weekdays: initial.weekdays || [1, 2, 3, 4, 5],
@@ -189,6 +192,14 @@ export function EntityEditor({ entity, initial, close, saved }) {
             </>
           )}
           {entity === 'users' && input('phone', 'Số điện thoại', 'tel')}
+          {entity === 'users' && input('email', 'Email đăng nhập', 'email')}
+          {entity === 'users' &&
+            input(
+              'password',
+              initial.id ? 'Mật khẩu mới' : 'Mật khẩu ban đầu',
+              'password',
+              !initial.id,
+            )}
           {entity === 'users' && user.role === 'superAdmin' && !initial.id && (
             <Select
               label="Vai trò"

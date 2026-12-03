@@ -51,7 +51,9 @@ export function ManagementPage({ entity }) {
       await dispatch('remove', { entity, id: deleting.id });
       setDeleting(null);
       setError('');
-      setSuccess('Đã xóa dữ liệu chưa có liên kết.');
+      setSuccess(
+        entity === 'users' ? 'Đã ngừng hoạt động tài khoản.' : 'Đã xóa dữ liệu chưa có liên kết.',
+      );
     } catch (e) {
       setError(e.message);
     }
@@ -191,7 +193,9 @@ export function ManagementPage({ entity }) {
                 </small>
               )}
               {entity === 'users' && (
-                <small className="mt-1 block text-slate-500">{row.phone}</small>
+                <small className="mt-1 block text-slate-500">
+                  {row.email} · {row.phone}
+                </small>
               )}
               {row.branchIds && (
                 <small className="mt-1 block text-slate-500">
@@ -220,7 +224,7 @@ export function ManagementPage({ entity }) {
                       setError('');
                     }}
                   >
-                    Xóa
+                    {entity === 'users' ? 'Ngừng hoạt động' : 'Xóa'}
                   </button>
                 )}
               </div>
@@ -251,17 +255,21 @@ export function ManagementPage({ entity }) {
           />
         ))}
       {deleting && (
-        <Modal title="Xóa dữ liệu" close={() => setDeleting(null)}>
+        <Modal
+          title={entity === 'users' ? 'Ngừng hoạt động tài khoản' : 'Xóa dữ liệu'}
+          close={() => setDeleting(null)}
+        >
           <p>
-            Xóa {deleting.name || deleting.id}? Dữ liệu đã có liên kết sẽ không được xóa; hãy ngừng
-            hoạt động trong biểu mẫu sửa.
+            {entity === 'users'
+              ? `Ngừng hoạt động tài khoản ${deleting.name || deleting.id}? Người này sẽ không đăng nhập được nữa.`
+              : `Xóa ${deleting.name || deleting.id}? Dữ liệu đã có liên kết sẽ không được xóa; hãy ngừng hoạt động trong biểu mẫu sửa.`}
           </p>
           <Alert error={error} />
           <button
             className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-sky-600 px-5 py-2.5 font-semibold text-white shadow-sm transition hover:bg-sky-700 disabled:pointer-events-none disabled:opacity-50 bg-red-600 text-white hover:bg-red-700"
             onClick={remove}
           >
-            Xác nhận xóa
+            {entity === 'users' ? 'Xác nhận ngừng' : 'Xác nhận xóa'}
           </button>
         </Modal>
       )}

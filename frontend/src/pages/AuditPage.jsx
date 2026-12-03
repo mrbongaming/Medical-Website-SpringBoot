@@ -23,6 +23,7 @@ function actionName(action) {
       save: 'Lưu danh mục',
       remove: 'Xóa danh mục',
       appointment: 'Đổi trạng thái lịch',
+      receive: 'Tiếp nhận bệnh nhân',
       record: 'Cập nhật bệnh án',
       book: 'Tạo lịch khám',
       'stock-request-create': 'Tạo yêu cầu nhập',
@@ -70,7 +71,7 @@ export function AuditPage() {
     <div className="space-y-5">
       <PageTitle
         title={user.role === 'superAdmin' ? 'Nhật ký toàn hệ thống' : 'Nhật ký hoạt động cơ sở'}
-        description="Theo dõi các thay đổi nghiệp vụ đã lưu trong dữ liệu demo. Nhật ký này chỉ đọc."
+        description="Theo dõi thao tác nhân sự và lịch hẹn đã ghi vào hệ thống. Nhật ký này chỉ đọc."
       />
       <section className="rounded-xl border border-slate-200 bg-white p-4">
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5 xl:items-end">

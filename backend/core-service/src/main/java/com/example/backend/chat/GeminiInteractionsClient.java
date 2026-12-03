@@ -3,16 +3,17 @@ package com.example.backend.chat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
-import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.JsonNode;
 
 @Component
 public class GeminiInteractionsClient {
+    private static final Logger log = LoggerFactory.getLogger(GeminiInteractionsClient.class);
     private static final String API_KEY_HEADER = "x-goog-api-key";
 
     private final RestClient client;
@@ -46,16 +47,13 @@ public class GeminiInteractionsClient {
                     .body(JsonNode.class);
             var text = extractOutputText(response);
             if (text.isBlank()) {
-                throw new ResponseStatusException(
-                        HttpStatus.BAD_GATEWAY, "Dịch vụ Gemini không trả về nội dung hợp lệ.");
+                log.warn("Gemini returned no usable text; using catalog response");
+                return Optional.empty();
             }
             return Optional.of(text);
-        } catch (ResponseStatusException exception) {
-            throw exception;
         } catch (RestClientException exception) {
-            throw new ResponseStatusException(
-                    HttpStatus.SERVICE_UNAVAILABLE,
-                    "Dịch vụ Gemini đang bận hoặc chưa được cấu hình đúng. Vui lòng thử lại sau.");
+            log.warn("Gemini request failed; using catalog response: {}", exception.getClass().getSimpleName());
+            return Optional.empty();
         }
     }
 

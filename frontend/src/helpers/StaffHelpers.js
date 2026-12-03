@@ -7,6 +7,7 @@ import {
   FiLayers,
   FiPackage,
   FiUsers,
+  FiTrendingUp,
 } from 'react-icons/fi';
 
 export function roleWorkspacePath(role) {
@@ -41,7 +42,8 @@ export function getStaffNavigation(role) {
           ['/tai-khoan', 'Hồ sơ cá nhân', FiActivity],
         ]
       : [
-          ['', 'Tổng quan & thống kê', FiGrid],
+          ['', 'Thống kê lịch hẹn', FiGrid],
+          ['/doanh-thu', 'Thống kê doanh thu', FiTrendingUp],
           ['/lich-hen', 'Lịch hẹn & khoản thu', FiCalendar],
           ['/khuyen-mai', 'Khuyến mãi', FiLayers],
           ['/bao-hiem', 'Bảo hiểm y tế', FiActivity],

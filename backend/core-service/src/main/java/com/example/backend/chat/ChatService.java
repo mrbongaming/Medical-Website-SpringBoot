@@ -7,6 +7,7 @@ import com.example.backend.department.service.DepartmentService;
 import com.example.backend.doctor.dto.DoctorResponse;
 import com.example.backend.doctor.service.DoctorService;
 import com.example.backend.exampackage.service.ExamPackageService;
+import com.example.backend.exampackage.dto.ExamPackageResponse;
 import com.example.backend.specialty.dto.SpecialtyResponse;
 import com.example.backend.specialty.service.SpecialtyService;
 import java.util.Comparator;
@@ -133,6 +134,43 @@ public class ChatService {
     }
 
     private ChatResponse fallback(String question, Catalog catalog) {
+        var normalizedQuestion = safety.normalize(question);
+        if (List.of("hi", "hello", "xin chao", "chao", "hey").contains(normalizedQuestion)) {
+            return response("Xin chào! Mình có thể giúp bạn tìm cơ sở, chuyên khoa, bác sĩ, "
+                    + "gói khám và hướng dẫn đặt lịch trong hệ thống An Tâm.", "catalog");
+        }
+        if (normalizedQuestion.contains("dat lich") || normalizedQuestion.contains("booking")) {
+            return response("Để đặt lịch, hãy mở mục Đặt lịch khám, chọn cơ sở, chuyên khoa, "
+                    + "bác sĩ hoặc gói khám, ngày phù hợp rồi xác nhận thông tin. "
+                    + "Sau khi gửi, bạn có thể xem trạng thái trong mục Lịch hẹn.", "catalog");
+        }
+        if (normalizedQuestion.contains("co so") || normalizedQuestion.contains("dia chi")
+                || normalizedQuestion.contains("gio lam")) {
+            String locations = catalog.branches().stream().limit(5)
+                    .map(branch -> branch.name() + " — " + branch.address() + " — " + branch.hours())
+                    .collect(Collectors.joining("; "));
+            return response(locations.isBlank() ? "Hiện chưa có cơ sở hoạt động trong danh mục."
+                    : "Các cơ sở An Tâm: " + locations + ".", "catalog");
+        }
+        if (normalizedQuestion.contains("goi kham")) {
+            String options = catalog.packages().stream().limit(5)
+                    .map(ExamPackageResponse::name).collect(Collectors.joining(", "));
+            return response(options.isBlank() ? "Hiện chưa có gói khám hoạt động trong danh mục."
+                    : "Các gói khám đang có: " + options + ". Chọn gói ở mục Đặt lịch khám để xem cơ sở áp dụng.",
+                    "catalog");
+        }
+        if (normalizedQuestion.contains("bac si") && matchingSpecialty(question, catalog.specialties()).isEmpty()) {
+            var branchById = catalog.branches().stream()
+                    .collect(Collectors.toMap(BranchResponse::id, branch -> branch));
+            String names = catalog.doctors().stream().limit(5)
+                    .map(doctor -> doctor.name() + " — "
+                            + Optional.ofNullable(branchById.get(doctor.branchId()))
+                                    .map(BranchResponse::name).orElse("Cơ sở chưa xác định"))
+                    .collect(Collectors.joining("; "));
+            return response(names.isBlank() ? "Hiện chưa có bác sĩ hoạt động trong danh mục."
+                    : "Một số bác sĩ đang có: " + names + ". Bạn có thể chọn bác sĩ ở mục Đặt lịch khám.",
+                    "catalog");
+        }
         var specialty = matchingSpecialty(question, catalog.specialties());
         if (specialty.isEmpty()) {
             var available = catalog.specialties().stream()
@@ -198,5 +236,5 @@ public class ChatService {
             List<SpecialtyResponse> specialties,
             List<DepartmentResponse> departments,
             List<DoctorResponse> doctors,
-            List<?> packages) {}
+            List<ExamPackageResponse> packages) {}
 }

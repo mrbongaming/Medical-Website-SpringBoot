@@ -7,7 +7,7 @@ import { Field } from '../components/Field';
 import { Button } from '../components/Button';
 
 export function AuthPage() {
-  const { login, register, apiState } = useHospital();
+  const { login, register } = useHospital();
   const navigate = useNavigate();
   const location = useLocation();
   const [mode, setMode] = useState('login');

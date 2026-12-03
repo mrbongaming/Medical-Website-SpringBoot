@@ -7,7 +7,7 @@ import { Brand } from './Brand';
 import { getStaffNavigation } from '../helpers/StaffHelpers';
 
 export function StaffLayout() {
-  const { user, db, logout } = useHospital();
+  const { user, db, logout, adminError, refreshAdmin } = useHospital();
   const [open, setOpen] = useState(false);
   const doctor = user.role === 'doctor';
   const receptionist = user.role === 'staff';
@@ -92,6 +92,17 @@ export function StaffLayout() {
           </div>
         </header>
         <main className="mx-auto w-full max-w-[1600px] p-4 sm:p-6 lg:p-8" id="main-content">
+          {!doctor && !receptionist && adminError && (
+            <div
+              role="alert"
+              className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800"
+            >
+              <span>Không tải được dữ liệu quản trị: {adminError}</span>
+              <button type="button" className="font-bold underline" onClick={refreshAdmin}>
+                Thử lại
+              </button>
+            </div>
+          )}
           <Outlet />
         </main>
       </div>

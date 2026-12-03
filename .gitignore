@@ -3,6 +3,9 @@
 /technology.md
 /rules.md
 
+# Shareable local documentation
+/docs/
+
 # Environment files and secrets (keep templates)
 .env
 .env.*

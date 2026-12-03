@@ -22,7 +22,14 @@ Chart.register(
   Tooltip,
   Legend,
 );
-export default function TrendChart({ rows, type = 'bar' }) {
+export default function TrendChart({
+  rows,
+  type = 'bar',
+  valueKey = 'count',
+  label = 'Lịch hẹn',
+  color = '#1565D8',
+  currency = false,
+}) {
   const ref = useRef(null);
   const chartRef = useRef(null);
   useEffect(() => {
@@ -32,10 +39,10 @@ export default function TrendChart({ rows, type = 'bar' }) {
         labels: [],
         datasets: [
           {
-            label: 'Lịch hẹn',
+            label,
             data: [],
-            borderColor: '#1565D8',
-            backgroundColor: '#82b7fa',
+            borderColor: color,
+            backgroundColor: currency ? '#99e5d5' : '#82b7fa',
             borderRadius: 5,
             tension: 0.3,
           },
@@ -44,8 +51,25 @@ export default function TrendChart({ rows, type = 'bar' }) {
       options: {
         responsive: true,
         maintainAspectRatio: false,
-        plugins: { legend: { display: false } },
-        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (item) =>
+                `${label}: ${currency ? `${Number(item.parsed.y).toLocaleString('vi-VN')} ₫` : item.parsed.y}`,
+            },
+          },
+        },
+        scales: {
+          y: {
+            beginAtZero: true,
+            ticks: {
+              precision: 0,
+              callback: (value) =>
+                currency ? `${(Number(value) / 1_000_000).toLocaleString('vi-VN')} tr` : value,
+            },
+          },
+        },
       },
     });
     chartRef.current = chart;
@@ -53,20 +77,20 @@ export default function TrendChart({ rows, type = 'bar' }) {
       chartRef.current = null;
       chart.destroy();
     };
-  }, [type]);
+  }, [type, label, color, currency]);
   useEffect(() => {
     const chart = chartRef.current;
     if (!chart) return;
     chart.data.labels = rows.map((row) => row.date);
-    chart.data.datasets[0].data = rows.map((row) => row.count);
+    chart.data.datasets[0].data = rows.map((row) => Number(row[valueKey] || 0));
     chart.update('none');
-  }, [rows, type]);
+  }, [rows, valueKey]);
   return (
     <div className="h-72 w-full rounded-2xl border border-slate-200 bg-white p-4">
       <canvas
         ref={ref}
         role="img"
-        aria-label="Biểu đồ số lịch hẹn theo kỳ. Số liệu chi tiết có ở bảng bên dưới."
+        aria-label={`Biểu đồ ${label.toLowerCase()} theo kỳ. Số liệu chi tiết có ở bảng bên dưới.`}
       />
     </div>
   );

@@ -225,3 +225,37 @@ export const paymentApi = {
       skipAuth: true,
     }),
 };
+
+export const adminApi = {
+  catalog: () => request('/api/admin/catalog'),
+  createCatalog: (entity, values) =>
+    request(`/api/admin/catalog/${encodeURIComponent(entity)}`, {
+      method: 'POST',
+      body: JSON.stringify(values),
+    }),
+  updateCatalog: (entity, id, values) =>
+    request(`/api/admin/catalog/${encodeURIComponent(entity)}/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(values),
+    }),
+  deleteCatalog: (entity, id) =>
+    request(`/api/admin/catalog/${encodeURIComponent(entity)}/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+  users: () => request('/api/admin/users'),
+  audit: () => request('/api/admin/audit'),
+  createUser: (values) =>
+    request('/api/admin/users', {
+      method: 'POST',
+      body: JSON.stringify(values),
+    }),
+  updateUser: (id, values) =>
+    request(`/api/admin/users/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(values),
+    }),
+  deactivateUser: (id) =>
+    request(`/api/admin/users/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    }),
+};

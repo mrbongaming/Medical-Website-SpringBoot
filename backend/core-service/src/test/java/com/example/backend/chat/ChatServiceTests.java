@@ -106,6 +106,42 @@ class ChatServiceTests {
         assertThat(answer.message()).contains("Tim mạch").endsWith(ChatSafetyPolicy.DISCLAIMER);
     }
 
+    @Test
+    void greetsUserWhenGeminiIsUnavailable() {
+        catalog();
+        when(gemini.generate(anyString(), anyString())).thenReturn(Optional.empty());
+
+        var answer = chat.reply(new ChatRequest("hello", null));
+
+        assertThat(answer.source()).isEqualTo("catalog");
+        assertThat(answer.message()).contains("Xin chào", "đặt lịch")
+                .endsWith(ChatSafetyPolicy.DISCLAIMER);
+    }
+
+    @Test
+    void explainsBookingWhenGeminiIsUnavailable() {
+        catalog();
+        when(gemini.generate(anyString(), anyString())).thenReturn(Optional.empty());
+
+        var answer = chat.reply(new ChatRequest("Cách đặt lịch khám?", null));
+
+        assertThat(answer.source()).isEqualTo("catalog");
+        assertThat(answer.message()).contains("Đặt lịch khám", "Lịch hẹn")
+                .endsWith(ChatSafetyPolicy.DISCLAIMER);
+    }
+
+    @Test
+    void listsBranchAndDoctorWithoutInventingLocations() {
+        catalog();
+        when(gemini.generate(anyString(), anyString())).thenReturn(Optional.empty());
+
+        var locations = chat.reply(new ChatRequest("Địa chỉ cơ sở ở đâu?", null));
+        var doctor = chat.reply(new ChatRequest("Có bác sĩ nào?", null));
+
+        assertThat(locations.message()).contains("Cơ sở A", "Địa chỉ A");
+        assertThat(doctor.message()).contains("Bác sĩ A", "Cơ sở A");
+    }
+
     private void catalog() {
         when(branches.findAllActive()).thenReturn(List.of(new BranchResponse(
                 "branch-1", "co-so-a", "Cơ sở A", "Địa chỉ A", "", "", "08:00-17:00", "")));

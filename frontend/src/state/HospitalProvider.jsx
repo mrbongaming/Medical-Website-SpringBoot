@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  adminApi,
   appointmentApi,
   medicalRecordApi,
   authApi,
@@ -134,10 +135,12 @@ export default function HospitalProvider({ children }) {
   const [apiError, setApiError] = useState('');
   const [recordsState, setRecordsState] = useState('loading');
   const [recordsError, setRecordsError] = useState('');
+  const [adminError, setAdminError] = useState('');
   const [toasts, setToasts] = useState([]);
   const toastId = useRef(0);
   const lastToast = useRef({ type: '', message: '', at: 0 });
   const toastTimers = useRef(new Map());
+  const adminCatalogLoaded = useRef(false);
 
   const dismissToast = useCallback((id) => {
     clearTimeout(toastTimers.current.get(id));
@@ -177,7 +180,7 @@ export default function HospitalProvider({ children }) {
   const user = backendUser;
   const visibleDb = useMemo(() => {
     if (!backendUser) return db;
-    return { ...db, users: [backendUser] };
+    return { ...db, users: [...db.users.filter((row) => row.id !== backendUser.id), backendUser] };
   }, [db, backendUser]);
 
   const updateDb = useCallback((updater) => {
@@ -190,7 +193,9 @@ export default function HospitalProvider({ children }) {
     setApiState('connecting');
     try {
       const catalogs = await publicApi.loadCatalogs();
-      updateDb((previous) => catalogData(previous, catalogs));
+      updateDb((previous) =>
+        adminCatalogLoaded.current ? previous : catalogData(previous, catalogs),
+      );
       const state = catalogState(catalogs);
       setApiState(state);
       setApiError('');
@@ -246,6 +251,26 @@ export default function HospitalProvider({ children }) {
     [updateDb],
   );
 
+  const loadAdminData = useCallback(
+    async (account) => {
+      if (!['branchAdmin', 'superAdmin'].includes(account.role)) return;
+      try {
+        const [users, auditLogs, catalog] = await Promise.all([
+          adminApi.users(),
+          adminApi.audit(),
+          adminApi.catalog(),
+        ]);
+        updateDb((previous) => ({ ...previous, ...catalog, users, auditLogs }));
+        adminCatalogLoaded.current = true;
+        setAdminError('');
+      } catch (error) {
+        setAdminError(error.message);
+        throw error;
+      }
+    },
+    [updateDb],
+  );
+
   useEffect(() => {
     if (!backendUser) return undefined;
     let active = true;
@@ -254,6 +279,7 @@ export default function HospitalProvider({ children }) {
         const [schedules] = await Promise.all([
           publicApi.loadSchedules(),
           loadBackendAppointments(backendUser),
+          loadAdminData(backendUser),
         ]);
         if (active)
           updateDb((previous) => {
@@ -274,7 +300,7 @@ export default function HospitalProvider({ children }) {
       active = false;
       window.clearInterval(timer);
     };
-  }, [backendUser, loadBackendAppointments, updateDb]);
+  }, [backendUser, loadBackendAppointments, loadAdminData, updateDb]);
 
   const activateBackendAccount = useCallback(
     async (userView) => {
@@ -290,13 +316,17 @@ export default function HospitalProvider({ children }) {
       setRecordsError('');
       updateDb((previous) => ({ ...previous, records: [] }));
       try {
-        await Promise.all([loadBackendAppointments(account), loadBackendRecords(account)]);
+        await Promise.all([
+          loadBackendAppointments(account),
+          loadBackendRecords(account),
+          loadAdminData(account),
+        ]);
       } catch (error) {
         setApiError(error.message);
       }
       return account;
     },
-    [loadBackendAppointments, loadBackendRecords, updateDb],
+    [loadBackendAppointments, loadBackendRecords, loadAdminData, updateDb],
   );
 
   useEffect(() => {
@@ -306,7 +336,9 @@ export default function HospitalProvider({ children }) {
       .loadCatalogs()
       .then((catalogs) => {
         if (cancelled) return;
-        updateDb((previous) => catalogData(previous, catalogs));
+        updateDb((previous) =>
+          adminCatalogLoaded.current ? previous : catalogData(previous, catalogs),
+        );
         const state = catalogState(catalogs);
         setApiState(state);
         setApiError('');
@@ -341,6 +373,35 @@ export default function HospitalProvider({ children }) {
   }, [activateBackendAccount, notify, updateDb]);
 
   async function dispatch(type, payload) {
+    if (
+      ['save', 'remove'].includes(type) &&
+      ['branches', 'specialties', 'departments', 'doctors', 'packages', 'schedules'].includes(
+        payload.entity,
+      )
+    ) {
+      if (type === 'remove') {
+        await adminApi.deleteCatalog(payload.entity, payload.id);
+        await loadAdminData(backendUser);
+        return;
+      }
+      const result = payload.id
+        ? await adminApi.updateCatalog(payload.entity, payload.id, payload.values)
+        : await adminApi.createCatalog(payload.entity, payload.values);
+      await loadAdminData(backendUser);
+      return result.id;
+    }
+    if (['save', 'remove'].includes(type) && payload.entity === 'users') {
+      if (type === 'remove') {
+        await adminApi.deactivateUser(payload.id);
+        await loadAdminData(backendUser);
+        return;
+      }
+      const result = payload.id
+        ? await adminApi.updateUser(payload.id, payload.values)
+        : await adminApi.createUser(payload.values);
+      await loadAdminData(backendUser);
+      return result.id;
+    }
     if (type === 'profile') {
       const profile = await profileApi.update(payload);
       setBackendUser((current) => ({ ...current, ...profile }));
@@ -454,11 +515,15 @@ export default function HospitalProvider({ children }) {
       } finally {
         setAccessToken(null);
         setBackendUser(null);
+        setAdminError('');
+        adminCatalogLoaded.current = false;
         updateDb((previous) => ({
           ...previous,
           appointments: [],
           records: [],
           payments: [],
+          auditLogs: [],
+          users: [],
         }));
       }
     }
@@ -469,6 +534,8 @@ export default function HospitalProvider({ children }) {
     <HospitalContext.Provider
       value={{
         db: visibleDb,
+        adminError,
+        refreshAdmin: () => backendUser && loadAdminData(backendUser).catch(() => {}),
         recordsState,
         recordsError,
         refreshRecords: () => backendUser && loadBackendRecords(backendUser).catch(() => {}),

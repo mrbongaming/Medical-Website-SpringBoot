@@ -1,5 +1,7 @@
 package com.example.backend.appointment.controller;
 
+import com.example.backend.admin.AuditLogService;
+import com.example.backend.appointment.repository.AppointmentRepository;
 import com.example.backend.appointment.dto.AppointmentResponse;
 import com.example.backend.appointment.dto.AppointmentReviewRequest;
 import com.example.backend.appointment.dto.CreateAppointmentRequest;
@@ -25,6 +27,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @RestController
@@ -36,19 +39,24 @@ public class AppointmentController {
     private final AppointmentReceptionService reception;
     private final FacilityAvailabilityService facilities;
     private final UserAccountRepository users;
+    private final AppointmentRepository appointments;
+    private final AuditLogService audit;
 
     public AppointmentController(
             AppointmentQueryService service,
             AppointmentBookingService booking,
             AppointmentReviewService reviews, AppointmentReceptionService reception,
             FacilityAvailabilityService facilities,
-            UserAccountRepository users) {
+            UserAccountRepository users, AppointmentRepository appointments,
+            AuditLogService audit) {
         this.service = service;
         this.booking = booking;
         this.reviews = reviews;
         this.reception = reception;
         this.facilities = facilities;
         this.users = users;
+        this.appointments = appointments;
+        this.audit = audit;
     }
 
     @GetMapping("/patients/lookup")
@@ -96,9 +104,13 @@ public class AppointmentController {
     }
 
     @PostMapping
+    @Transactional
     public java.util.Map<String, String> create(@Valid @RequestBody CreateAppointmentRequest request,
             @AuthenticationPrincipal Jwt jwt) {
-        return java.util.Map.of("id", booking.book(request, jwt));
+        String id = booking.book(request, jwt);
+        audit.record(jwt, "book", "booking", "appointment", id,
+                request.branchId(), "Tạo lịch khám");
+        return java.util.Map.of("id", id);
     }
 
     @GetMapping("/{appointmentId}/available-times")
@@ -108,26 +120,40 @@ public class AppointmentController {
     }
 
     @PatchMapping("/{appointmentId}/review")
+    @Transactional
     public ResponseEntity<Void> review(
             @PathVariable String appointmentId,
             @Valid @RequestBody AppointmentReviewRequest request,
             @AuthenticationPrincipal Jwt jwt) {
         reviews.review(appointmentId, request, jwt);
+        audit.record(jwt, "appointment", "appointments", "appointment", appointmentId,
+                branchOf(appointmentId), request.reason());
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{appointmentId}/receive")
+    @Transactional
     public ResponseEntity<Void> receive(@PathVariable String appointmentId,
             @AuthenticationPrincipal Jwt jwt) {
         reception.receive(appointmentId, jwt);
+        audit.record(jwt, "receive", "appointments", "appointment", appointmentId,
+                branchOf(appointmentId), "Tiếp nhận bệnh nhân");
         return ResponseEntity.noContent().build();
     }
 
     @PatchMapping("/{appointmentId}/cancel")
+    @Transactional
     public ResponseEntity<Void> cancel(@PathVariable String appointmentId,
             @RequestBody CancelRequest request, @AuthenticationPrincipal Jwt jwt) {
         reviews.cancel(appointmentId, request.reason(), jwt);
+        audit.record(jwt, "appointment", "appointments", "appointment", appointmentId,
+                branchOf(appointmentId), request.reason());
         return ResponseEntity.noContent().build();
+    }
+
+    private String branchOf(String appointmentId) {
+        return appointments.findById(appointmentId)
+                .map(appointment -> appointment.getBranch().getId()).orElse(null);
     }
 
     public record CancelRequest(String reason) {}
