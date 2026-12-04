@@ -3,7 +3,7 @@ package com.example.backend.payment;
 import com.example.backend.appointment.entity.Appointment;
 import com.example.backend.appointment.entity.AppointmentRecipient;
 import com.example.backend.appointment.repository.AppointmentRepository;
-import com.example.backend.payment.message.PaymentNotificationOutboxWriter;
+import com.example.backend.notification.NotificationOutboxWriter;
 import com.example.backend.user.entity.UserAccount;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -28,7 +28,7 @@ class VnpayIpnControllerTests {
     @Mock private PaymentAttemptRepository payments;
     @Mock private AppointmentRepository appointments;
     @Mock private VnpayPaymentGateway gateway;
-    @Mock private PaymentNotificationOutboxWriter notifications;
+    @Mock private NotificationOutboxWriter notifications;
     @Mock private PaymentAttempt attempt;
     @Mock private Appointment appointment;
     @Mock private AppointmentRecipient recipient;
@@ -56,7 +56,7 @@ class VnpayIpnControllerTests {
     }
 
     @Test
-    void queuesAppointmentConfirmationAfterSuccessfulPayment() {
+    void queuesPaymentSuccessAfterSuccessfulPayment() {
         when(appointment.getRecipient()).thenReturn(recipient);
         when(recipient.getFullName()).thenReturn("Patient Name");
         when(appointment.getBookedBy()).thenReturn(bookedBy);
@@ -70,7 +70,7 @@ class VnpayIpnControllerTests {
         var response = controller.ipn(callback("00", "00"));
 
         assertThat(response).containsEntry("RspCode", "00");
-        verify(notifications).appointmentConfirmed(
+        verify(notifications).paymentSucceeded(
                 "user-id", "Patient Name", "appointment", "2030-01-02 lúc 09:30");
         var receipt = org.mockito.ArgumentCaptor.forClass(Payment.class);
         verify(receiptRepository).save(receipt.capture());

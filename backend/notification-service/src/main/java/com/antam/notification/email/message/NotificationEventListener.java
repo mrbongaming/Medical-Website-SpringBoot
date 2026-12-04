@@ -53,6 +53,11 @@ public class NotificationEventListener {
                         required(event.payload(), "name"),
                         required(event.payload(), "appointmentCode"),
                         required(event.payload(), "schedule"));
+                case "PAYMENT_SUCCEEDED" -> emails.paymentSucceeded(
+                        required(event.payload(), "to"),
+                        required(event.payload(), "name"),
+                        required(event.payload(), "appointmentCode"),
+                        required(event.payload(), "schedule"));
                 default -> throw new AmqpRejectAndDontRequeueException(
                         "Unsupported notification event type: " + event.eventType());
             }

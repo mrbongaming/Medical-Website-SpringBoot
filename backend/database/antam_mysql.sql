@@ -1852,6 +1852,19 @@ DROP PROCEDURE antam_install_core;
 -- This modification is safe to repeat and preserves all existing values.
 ALTER TABLE antam_core.user_accounts MODIFY phone varchar(20) NULL;
 
+CREATE TABLE IF NOT EXISTS antam_core.notification_outbox (
+    event_id VARCHAR(36) PRIMARY KEY,
+    event_type VARCHAR(60) NOT NULL,
+    payload JSON NOT NULL,
+    status VARCHAR(16) NOT NULL DEFAULT 'PENDING'
+        CHECK (status IN ('PENDING', 'PUBLISHED')),
+    attempts INT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+    last_error VARCHAR(1000),
+    created_at TIMESTAMP(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    published_at TIMESTAMP(6) NULL DEFAULT NULL,
+    INDEX idx_notification_outbox_pending (status, created_at)
+);
+
 -- Authentication service schema.
 CREATE DATABASE IF NOT EXISTS antam_auth CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE antam_auth;

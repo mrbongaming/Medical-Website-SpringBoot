@@ -31,5 +31,9 @@ class DatabaseArtifactsTests {
                 "phone, password_hash, branch_id",
                 "doctor_schedules",
                 "schedule_slots");
+        var coreSchema = bootstrap.substring(
+                bootstrap.indexOf("USE antam_core;"),
+                bootstrap.indexOf("-- Authentication service schema."));
+        assertThat(coreSchema).contains("CREATE TABLE IF NOT EXISTS antam_core.notification_outbox");
     }
 }

@@ -1,7 +1,8 @@
 package com.example.backend.payment;
 
 import com.example.backend.appointment.repository.AppointmentRepository;
-import com.example.backend.payment.message.PaymentNotificationOutboxWriter;
+import com.example.backend.notification.NotificationOutboxWriter;
+
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
 import java.util.Map;
@@ -20,14 +21,14 @@ public class VnpayIpnController {
     private final PaymentAttemptRepository repository;
     private final AppointmentRepository appointmentRepository;
     private final VnpayPaymentGateway gateway;
-    private final PaymentNotificationOutboxWriter notifications;
+    private final NotificationOutboxWriter notifications;
     private final PaymentRepository payments;
 
     public VnpayIpnController(
             PaymentAttemptRepository repository,
             AppointmentRepository appointmentRepository,
             VnpayPaymentGateway gateway,
-            PaymentNotificationOutboxWriter notifications,
+            NotificationOutboxWriter notifications,
             PaymentRepository payments) {
         this.repository = repository;
         this.appointmentRepository = appointmentRepository;
@@ -108,7 +109,7 @@ public class VnpayIpnController {
                     + (appointment.getAppointmentTime() == null
                             ? ""
                             : " lúc " + appointment.getAppointmentTime());
-            notifications.appointmentConfirmed(
+            notifications.paymentSucceeded(
                     appointment.getBookedBy().getId(), patientName, appointment.getId(), schedule);
         } else {
             attempt.markFailed(transactionId);

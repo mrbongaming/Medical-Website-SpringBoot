@@ -18,11 +18,12 @@ outbox trong cùng transaction với thao tác tài khoản; relay gửi event q
 để `notification-service` xử lý.
 
 Các luồng xác minh email, chào mừng và đặt lại mật khẩu được lưu cùng transaction
-nghiệp vụ trong `antam_auth.notification_outbox`. Relay của `auth-service` định kỳ
-gửi các event `PENDING` lên CloudAMQP; `notification-service` nhận queue
+nghiệp vụ trong `antam_auth.notification_outbox`. Thông báo duyệt lịch và thanh toán
+được lưu trong `antam_core.notification_outbox` cùng transaction của `core-service`.
+Hai relay định kỳ gửi các event `PENDING` lên CloudAMQP; `notification-service` nhận queue
 `antam.notification.email.v1` và gửi email. Cấu hình `RABBITMQ_URL` bằng AMQPS URL
 của CloudAMQP trong `backend/.env`; nếu chưa cấu hình, để biến này trống trong
-file `.env` (không giữ URL mẫu), hai service vẫn chạy nhưng
+file `.env` (không giữ URL mẫu), các service vẫn chạy nhưng
 relay/consumer không hoạt động.
 
 ## 1. Cấu hình `.env` cho XAMPP
@@ -81,7 +82,7 @@ khởi động các service. Với XAMPP mặc định, chạy trong Command Pro
 
 ```bat
 D:\xampp\mysql\bin\mysql.exe -u root < database\antam_mysql.sql
-```
+
 
 File tạo ba schema `antam_core`, `antam_auth`, `antam_notification`, dữ liệu demo,
 bác sĩ và quy tắc lịch làm việc nếu database còn trống.
@@ -309,7 +310,8 @@ PASSWORD_RESET_EXPIRATION=PT30M
 
 Mỗi lần gửi được ghi vào bảng `email_deliveries` với trạng thái `PENDING`, `SENT`
 hoặc `FAILED`. Event xác minh, chào mừng và đặt lại mật khẩu được lưu tại
-`antam_auth.notification_outbox`; relay chỉ đánh dấu event `PUBLISHED` sau khi
+`antam_auth.notification_outbox`; lịch khám và thanh toán dùng
+`antam_core.notification_outbox`. Mỗi relay chỉ đánh dấu event `PUBLISHED` sau khi
 RabbitMQ xác nhận đã nhận. Payload được xóa khỏi outbox sau khi publish thành công.
 Đặt `RABBITMQ_URL` thành AMQPS URL của CloudAMQP trong `backend/.env`; tùy chọn
 `NOTIFICATION_OUTBOX_POLL_INTERVAL` điều chỉnh chu kỳ relay theo mili giây.

@@ -10,6 +10,12 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
     hikari:
       connection-init-sql: "SET time_zone = '+00:00'"
+  rabbitmq:
+    addresses: ${RABBITMQ_URL:}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
   jpa:
     hibernate:
       ddl-auto: validate
@@ -34,6 +40,8 @@ app:
       payment-url: ${VNPAY_PAYMENT_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
       return-url: ${VNPAY_RETURN_URL:}
       ipn-url: ${VNPAY_IPN_URL:}
+  notification-outbox:
+    poll-interval: ${NOTIFICATION_OUTBOX_POLL_INTERVAL:5000}
   ai:
     gemini:
       api-key: ${GEMINI_API_KEY:}

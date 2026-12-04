@@ -38,9 +38,19 @@ public class NotificationEmailSender {
 
     public EmailDelivery appointmentConfirmed(
             String to, String name, String appointmentCode, String schedule) {
-        return emails.send(to, "Xác nhận lịch khám " + appointmentCode,
+        return emails.send(to, "Lịch khám " + appointmentCode + " đã được phê duyệt",
                 "Xin chào " + name + ",\n\nLịch khám " + appointmentCode
-                        + " đã được xác nhận vào " + schedule + ".\n\nBệnh viện An Tâm",
+                        + " đặt vào " + schedule + " đã được nhân viên phê duyệt."
+                        + " Vui lòng tiến hành thanh toán để hoàn tất xác nhận lịch khám.\n\nBệnh viện An Tâm",
                 "APPOINTMENT_CONFIRMED");
+    }
+
+    public EmailDelivery paymentSucceeded(
+            String to, String name, String appointmentCode, String schedule) {
+        return emails.send(to, "Thanh toán thành công cho lịch khám " + appointmentCode,
+                "Xin chào " + name + ",\n\nThanh toán cho lịch khám " + appointmentCode
+                        + " đã thành công. Vui lòng đến bệnh viện theo lịch hẹn: "
+                        + schedule + ".\n\nBệnh viện An Tâm",
+                "PAYMENT_SUCCEEDED");
     }
 }

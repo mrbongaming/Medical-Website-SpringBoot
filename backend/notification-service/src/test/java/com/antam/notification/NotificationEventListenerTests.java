@@ -28,4 +28,21 @@ class NotificationEventListenerTests {
         verify(emails).appointmentConfirmed(
                 "patient@example.com", "Patient Name", "AT-123", "2030-01-02 lúc 09:30");
     }
+
+    @Test
+    void routesPaymentSuccessEventToEmailSender() {
+        var emails = mock(NotificationEmailSender.class);
+        var listener = new NotificationEventListener(new ObjectMapper(), emails);
+        var json = """
+                {"eventId":"event-2","eventType":"PAYMENT_SUCCEEDED","payload":{
+                  "to":"patient@example.com","name":"Patient Name",
+                  "appointmentCode":"AT-123","schedule":"2030-01-02 lúc 09:30"
+                }}
+                """;
+
+        listener.receive(new Message(json.getBytes(StandardCharsets.UTF_8), new MessageProperties()));
+
+        verify(emails).paymentSucceeded(
+                "patient@example.com", "Patient Name", "AT-123", "2030-01-02 lúc 09:30");
+    }
 }

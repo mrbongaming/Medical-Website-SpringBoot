@@ -7,6 +7,7 @@ import com.example.backend.schedule.DoctorAvailabilityService;
 import com.example.backend.branch.entity.Branch;
 import com.example.backend.doctor.entity.Doctor;
 import com.example.backend.doctor.repository.DoctorRepository;
+import com.example.backend.notification.NotificationOutboxWriter;
 import com.example.backend.schedule.DoctorScheduleResponse;
 import com.example.backend.specialty.entity.Specialty;
 import com.example.backend.user.entity.UserAccount;
@@ -43,13 +44,15 @@ class AppointmentReviewServiceTests {
     @Mock private DoctorAvailabilityService availability;
     @Mock private FacilityAvailabilityService facilities;
     @Mock private DoctorRepository doctors;
+    @Mock private NotificationOutboxWriter notifications;
     @Mock private Jwt jwt;
     private AppointmentReviewService service;
     private UserAccount reviewer;
 
     @BeforeEach
     void setUp() {
-        service = new AppointmentReviewService(appointments, userAccounts, availability, facilities, doctors);
+        service = new AppointmentReviewService(
+                appointments, userAccounts, availability, facilities, doctors, notifications);
         when(jwt.getSubject()).thenReturn("staff-1");
         when(jwt.getClaimAsString("role")).thenReturn("STAFF");
         reviewer = mock(UserAccount.class);
@@ -66,6 +69,7 @@ class AppointmentReviewServiceTests {
         var appointment = pendingFacilityAppointment();
         when(appointments.findByIdForUpdate("appointment-1")).thenReturn(Optional.of(appointment));
         var time = LocalTime.of(10, 0);
+        when(appointment.getAppointmentTime()).thenReturn(time);
         when(facilities.availableTimes("branch-1", appointment.getAppointmentDate(),
                 "patient-1", "appointment-1")).thenReturn(List.of(time));
         var doctor = mock(Doctor.class);
@@ -80,6 +84,8 @@ class AppointmentReviewServiceTests {
         verify(appointment).assignDoctor(doctor);
         var expiresAt = ArgumentCaptor.forClass(OffsetDateTime.class);
         verify(appointment).approveForPayment(eq("staff-1"), any(), eq(time), expiresAt.capture());
+        verify(notifications).appointmentConfirmed(
+                "patient-1", "Patient Name", "appointment-1", date + " lúc " + time);
         assertThat(Duration.between(OffsetDateTime.now(), expiresAt.getValue()).toMinutes())
                 .isBetween(19L, 20L);
     }
@@ -220,6 +226,7 @@ class AppointmentReviewServiceTests {
         when(appointment.getBookedBy()).thenReturn(patient);
         when(appointment.getAppointmentDate()).thenReturn(date);
         when(patient.getId()).thenReturn("patient-1");
+        org.mockito.Mockito.lenient().when(patient.getName()).thenReturn("Patient Name");
         var specialty = mock(Specialty.class);
         org.mockito.Mockito.lenient().when(appointment.getSpecialty()).thenReturn(specialty);
         org.mockito.Mockito.lenient().when(specialty.getId()).thenReturn("specialty-1");

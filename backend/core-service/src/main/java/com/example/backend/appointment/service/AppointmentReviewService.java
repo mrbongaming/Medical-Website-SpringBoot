@@ -4,6 +4,7 @@ import com.example.backend.appointment.dto.AppointmentReviewRequest;
 import com.example.backend.appointment.entity.Appointment;
 import com.example.backend.appointment.repository.AppointmentRepository;
 import com.example.backend.doctor.repository.DoctorRepository;
+import com.example.backend.notification.NotificationOutboxWriter;
 import com.example.backend.schedule.DoctorAvailabilityService;
 import com.example.backend.user.entity.UserAccount;
 import com.example.backend.user.repository.UserAccountRepository;
@@ -28,18 +29,21 @@ public class AppointmentReviewService {
     private final DoctorAvailabilityService availability;
     private final FacilityAvailabilityService facilities;
     private final DoctorRepository doctors;
+    private final NotificationOutboxWriter notifications;
 
     public AppointmentReviewService(
             AppointmentRepository appointments,
             UserAccountRepository userAccounts,
             DoctorAvailabilityService availability,
             FacilityAvailabilityService facilities,
-            DoctorRepository doctors) {
+            DoctorRepository doctors,
+            NotificationOutboxWriter notifications) {
         this.appointments = appointments;
         this.userAccounts = userAccounts;
         this.availability = availability;
         this.facilities = facilities;
         this.doctors = doctors;
+        this.notifications = notifications;
     }
 
     @Transactional(readOnly = true)
@@ -133,6 +137,18 @@ public class AppointmentReviewService {
             } catch (DataIntegrityViolationException conflict) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT,
                         "Khung giờ vừa được giữ cho lịch khác.", conflict);
+            }
+            if (!"paid".equals(appointment.getPaymentStatus())) {
+                var recipient = appointment.getRecipient();
+                var patientName = recipient == null
+                        ? appointment.getBookedBy().getName()
+                        : recipient.getFullName();
+                var schedule = appointment.getAppointmentDate()
+                        + (appointment.getAppointmentTime() == null
+                                ? ""
+                                : " lúc " + appointment.getAppointmentTime());
+                notifications.appointmentConfirmed(
+                        appointment.getBookedBy().getId(), patientName, appointment.getId(), schedule);
             }
         } else if ("rejected".equals(status)) {
             String reason = request.reason() == null ? "" : request.reason().trim();
