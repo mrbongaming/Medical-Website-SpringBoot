@@ -40,6 +40,7 @@ flowchart LR
     AUTH --> DBA[(antam_auth)]
     CORE --> DBC[(antam_core)]
     AUTH -. email event .-> MQ[(RabbitMQ)]
+    CORE -. email event .-> MQ[(RabbitMQ)]
     MQ -.-> NOTI[Notification Service<br/>:8083]
     NOTI --> DBN[(antam_notification)]
     NOTI --> SMTP[SMTP]
